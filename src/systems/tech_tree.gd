@@ -39,6 +39,22 @@ const UPGRADES: Dictionary = {
 		"max_level": 10,
 		"requires": ""
 	},
+	"movement_thrusters": {
+		"name": "Exo-Suit Thrusters",
+		"description": "+15% planetary exploration movement speed per level.",
+		"base_cost_joules": 75000.0,
+		"cost_scale": 2.0,
+		"max_level": 5,
+		"requires": ""
+	},
+	"surge_capacitor": {
+		"name": "Catalytic Surge Capacitor",
+		"description": "+25% Surge potency and +3s Surge duration per level.",
+		"base_cost_joules": 300000.0,
+		"cost_scale": 2.2,
+		"max_level": 5,
+		"requires": ""
+	},
 	"unlock_tier_3_nuclear": {
 		"name": "Unlock Tier 3: Nuclear Physics",
 		"description": "Unlocks Hydrogen Fusion, Uranium Fission, and Tier 3 machines (GW scale).",
@@ -125,6 +141,15 @@ func get_reaction_speed_multiplier() -> float:
 
 func get_reaction_yield_multiplier() -> float:
 	return 1.0 + 0.25 * float(get_level("reactor_catalysts"))
+
+func get_move_speed_multiplier() -> float:
+	return 1.0 + 0.15 * float(get_level("movement_thrusters"))
+
+func get_surge_multiplier() -> float:
+	return 2.0 + 0.25 * float(get_level("surge_capacitor"))
+
+func get_surge_duration() -> float:
+	return 12.0 + 3.0 * float(get_level("surge_capacitor"))
 
 func get_max_unlocked_tier() -> int:
 	if get_level("unlock_tier_4_exotic") >= 1:

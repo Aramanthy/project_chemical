@@ -23,7 +23,8 @@ func step(dt: float, state: GameState) -> void:
 	if not _draw_power(dt, state):
 		return
 
-	chamber.tick(dt, state.inventory, state.energy)
+	var effective_dt: float = dt * state.get_active_surge_multiplier() if state.is_surge_active() else dt
+	chamber.tick(effective_dt, state.inventory, state.energy)
 	status = Status.RUNNING
 
 ## Reaction progress in [0, 1] for UI display.

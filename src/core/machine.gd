@@ -26,6 +26,10 @@ var world_position: Vector3 = Vector3.ZERO
 func step(_dt: float, _state: GameState) -> void:
 	pass
 
+## Refund received when dismantling this machine (75% of build cost).
+func get_dismantle_refund() -> float:
+	return MachineCatalog.get_build_cost(def_id) * 0.75
+
 ## Draws power_draw_watts * dt joules. Sets NO_POWER and returns false if unaffordable.
 func _draw_power(dt: float, state: GameState) -> bool:
 	var needed: float = power_draw_watts * dt
