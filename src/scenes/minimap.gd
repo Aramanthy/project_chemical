@@ -10,7 +10,7 @@ var world_3d: PlanetWorld3D
 var _redraw_timer: float = 0.0
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(180.0, 180.0)
+	custom_minimum_size = Vector2(230.0, 230.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func bind(state: GameState, world: PlanetWorld3D) -> void:

@@ -8,7 +8,7 @@ Synthesize elements across 4 chemical & exotic tiers (`kW` → `MW` → `GW` →
 
 ## Tech Stack & Engine
 
-* **Engine:** Godot Engine 4.7.2-stable (`Forward Plus`, 1280×720)
+* **Engine:** Godot Engine 4.7.2-stable (`Forward Plus`, `1920×1080`, 4x 3D MSAA)
 * **Language:** GDScript (headless pure simulation core + procedural 3D world & synth audio)
 * **Architecture:** Model-View decoupled (`src/core` & `src/systems` are 100% testable without rendering)
 
@@ -40,13 +40,14 @@ Synthesize elements across 4 chemical & exotic tiers (`kW` → `MW` → `GW` →
 | `B` | Cancel 3D Build Ghost mode |
 | `Tab` | Toggle Command Deck (shifts radar automatically) |
 | `M` | Toggle Minimap Radar |
+| `F11` | Toggle Fullscreen |
 | `Esc` | Cancel Build Ghost or Close Command Deck |
 
 ---
 
 ## Running Tests
 
-Run the full automated headless test suite (**81 tests**):
+Run the full automated headless test suite (**82 tests**):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1
@@ -60,7 +61,7 @@ Set `$env:GODOT_BIN` if your Godot executable is not located at `%USERPROFILE%\D
 
 ```
 project_chemical/
-├── project.godot               # Godot 4.7 project configuration (1280x720, v0.4.0)
+├── project.godot               # Godot 4.7 project configuration (1920x1080, 4x MSAA, v0.4.0)
 ├── src/
 │   ├── core/                   # ElementData, EnergySystem, PlayerInventory, ReactionChamber, Machines
 │   ├── systems/                # GameState, SimulationLoop, TechTree, MissionSystem, PrestigeSystem,
@@ -87,5 +88,5 @@ project_chemical/
 
 ## Project Status
 
-* **Status:** Playable Full 3D Release (`v0.4.0`) — 81/81 Headless Tests Passing
+* **Status:** Playable Full 3D Release (`v0.4.0`) — 82/82 Headless Tests Passing
 * **Version:** 0.4.0

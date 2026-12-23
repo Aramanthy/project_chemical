@@ -10,10 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- None
+- 1080p (`1920×1080`) base display resolution with `canvas_items`/`expand` stretch mode and 4x 3D MSAA (`msaa_3d=2`).
+- `F11` fullscreen toggle keybind and `[F11] Full` button in the Top Bar.
+- `test_display_1080p_configuration()` verifying 1080p settings and `SubViewport` MSAA (82 tests total).
 
 ### Changed
-- None
+- Scaled HUD panels, typography, `MinimapControl` (`230×230`), `CommandDeck` (`500px`), and modals proportionally for 1080p.
 
 ### Deprecated
 - None

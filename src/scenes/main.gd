@@ -192,10 +192,16 @@ func _process(delta: float) -> void:
 			SaveSystem.save_to_file(game_state)
 
 func _input(event: InputEvent) -> void:
-	if _is_on_title_screen():
-		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var ke := event as InputEventKey
+		if ke.keycode == KEY_F11:
+			_on_toggle_fullscreen_pressed()
+			var vp_f11 := get_viewport()
+			if vp_f11:
+				vp_f11.set_input_as_handled()
+			return
+		if _is_on_title_screen():
+			return
 		if ke.keycode == KEY_TAB:
 			_on_toggle_deck_pressed()
 			var vp := get_viewport()
@@ -638,11 +644,21 @@ func _update_minimap_anchor() -> void:
 	if not minimap_container or not command_deck:
 		return
 	if command_deck.visible:
-		minimap_container.offset_left = -626.0
-		minimap_container.offset_right = -430.0
+		minimap_container.offset_left = -766.0
+		minimap_container.offset_right = -520.0
 	else:
-		minimap_container.offset_left = -206.0
+		minimap_container.offset_left = -256.0
 		minimap_container.offset_right = -10.0
+
+func _on_toggle_fullscreen_pressed() -> void:
+	if _is_headless:
+		return
+	var cur: int = DisplayServer.window_get_mode()
+	if cur == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	_play_sfx("ui_click")
 
 func _is_on_title_screen() -> bool:
 	return title_overlay != null and title_overlay.visible
