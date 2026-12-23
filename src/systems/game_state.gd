@@ -17,6 +17,8 @@ var energy: EnergySystem = EnergySystem.new()
 var inventory: PlayerInventory = PlayerInventory.new()
 var tech_tree: TechTree = TechTree.new()
 var planet: PlanetGrid = PlanetGrid.new()
+var missions: MissionSystem = MissionSystem.new()
+var prestige: PrestigeSystem = PrestigeSystem.new()
 var machines: Array[Machine] = []
 
 var surge_charge: float = 0.0
@@ -30,12 +32,12 @@ func _init() -> void:
 func _on_upgrade_purchased(_upgrade_id: String, _new_level: int) -> void:
 	apply_tech_modifiers()
 
-## Synchronizes inventory capacity and all machine multipliers with current TechTree levels.
+## Synchronizes inventory capacity and all machine multipliers with current TechTree and Prestige levels.
 func apply_tech_modifiers() -> void:
 	inventory.max_capacity = tech_tree.get_max_storage_capacity()
-	var ext_mult: float = tech_tree.get_extractor_rate_multiplier()
+	var ext_mult: float = tech_tree.get_extractor_rate_multiplier() * prestige.get_extraction_multiplier()
 	var spd_mult: float = tech_tree.get_reaction_speed_multiplier()
-	var yld_mult: float = tech_tree.get_reaction_yield_multiplier()
+	var yld_mult: float = tech_tree.get_reaction_yield_multiplier() * prestige.get_energy_multiplier()
 	for m in machines:
 		_apply_modifiers_to_machine(m, ext_mult, spd_mult, yld_mult)
 
@@ -47,10 +49,10 @@ func _apply_modifiers_to_machine(m: Machine, ext_mult: float, spd_mult: float, y
 		rm.chamber.speed_multiplier = spd_mult
 		rm.chamber.yield_multiplier = yld_mult
 
-## Applies current reaction speed and yield multipliers to a handheld ReactionChamber.
+## Applies current reaction speed and yield multipliers (including Prestige) to a handheld ReactionChamber.
 func sync_chamber_modifiers(chamber: ReactionChamber) -> void:
 	chamber.speed_multiplier = tech_tree.get_reaction_speed_multiplier()
-	chamber.yield_multiplier = tech_tree.get_reaction_yield_multiplier()
+	chamber.yield_multiplier = tech_tree.get_reaction_yield_multiplier() * prestige.get_energy_multiplier()
 
 ## Purchases an upgrade through the TechTree and immediately applies its effects.
 func purchase_upgrade(upgrade_id: String) -> bool:
@@ -135,9 +137,9 @@ func add_machine(machine: Machine) -> Machine:
 	_next_machine_id += 1
 	_apply_modifiers_to_machine(
 		machine,
-		tech_tree.get_extractor_rate_multiplier(),
+		tech_tree.get_extractor_rate_multiplier() * prestige.get_extraction_multiplier(),
 		tech_tree.get_reaction_speed_multiplier(),
-		tech_tree.get_reaction_yield_multiplier()
+		tech_tree.get_reaction_yield_multiplier() * prestige.get_energy_multiplier()
 	)
 	sync_machine_synergy(machine)
 	machines.append(machine)
@@ -248,6 +250,8 @@ func get_element_rates() -> Dictionary:
 func serialize_extra() -> Dictionary:
 	return {
 		"planet": planet.to_dict(),
+		"missions": missions.to_dict(),
+		"prestige": prestige.to_dict(),
 		"surge_charge": surge_charge,
 		"surge_remaining_sec": surge_remaining_sec,
 		"peak_power_watts": energy.peak_power_watts
@@ -256,7 +260,12 @@ func serialize_extra() -> Dictionary:
 func deserialize_extra(extra: Dictionary) -> void:
 	if extra.has("planet") and extra["planet"] is Dictionary:
 		planet.from_dict(extra["planet"])
+	if extra.has("missions") and extra["missions"] is Dictionary:
+		missions.from_dict(extra["missions"])
+	if extra.has("prestige") and extra["prestige"] is Dictionary:
+		prestige.from_dict(extra["prestige"])
 	surge_charge = clamp(float(extra.get("surge_charge", 0.0)), 0.0, SURGE_MAX_CHARGE)
 	surge_remaining_sec = max(0.0, float(extra.get("surge_remaining_sec", 0.0)))
 	energy.peak_power_watts = max(0.0, float(extra.get("peak_power_watts", 0.0)))
+	apply_tech_modifiers()
 	surge_changed.emit(surge_charge, surge_remaining_sec)

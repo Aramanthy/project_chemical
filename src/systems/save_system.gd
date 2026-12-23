@@ -4,7 +4,7 @@ extends RefCounted
 ## Handles JSON state serialization, file persistence, and deterministic offline
 ## progress replay for GameState.
 
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
 const DEFAULT_SAVE_PATH: String = "user://savegame.json"
 const MAX_OFFLINE_SECONDS: float = 86400.0  # 24 hours cap
 const MAX_OFFLINE_STEPS: int = 2000
@@ -20,7 +20,11 @@ static func to_dict(state: GameState, timestamp_unix: int = -1) -> Dictionary:
 			"enabled": m.enabled,
 			"pos": { "x": m.world_position.x, "y": m.world_position.y, "z": m.world_position.z }
 		}
-		if m is ReactorMachine:
+		if m is AutoExtractor:
+			var ext := m as AutoExtractor
+			m_dict["linked_deposit_id"] = ext.linked_deposit_id
+			m_dict["deposit_bonus_multiplier"] = ext.deposit_bonus_multiplier
+		elif m is ReactorMachine:
 			var rm := m as ReactorMachine
 			m_dict["chamber_state"] = int(rm.chamber.state)
 			m_dict["chamber_recipe"] = rm.chamber.active_recipe_id
@@ -51,6 +55,9 @@ static func to_dict(state: GameState, timestamp_unix: int = -1) -> Dictionary:
 static func from_dict(data: Dictionary, state: GameState) -> bool:
 	if not data.has("version") or not data.has("energy") or not data.has("inventory"):
 		return false
+	var version: int = int(data.get("version", 0))
+	if version < 1 or version > SAVE_VERSION:
+		return false
 
 	# 1. Restore TechTree first so storage capacity and multipliers are accurate
 	state.tech_tree.levels.clear()
@@ -78,7 +85,11 @@ static func from_dict(data: Dictionary, state: GameState) -> bool:
 			state.inventory.inventory_updated.emit(str(elem_id), amt)
 	state.inventory.capacity_changed.emit(state.inventory.get_capacity_usage(), state.inventory.max_capacity)
 
-	# 4. Restore Deployed Machines
+	# 4. Restore extra state first (so planet/prestige modifiers are active when restoring machines)
+	if state.has_method("deserialize_extra") and data.has("extra"):
+		state.call("deserialize_extra", data["extra"])
+
+	# 5. Restore Deployed Machines
 	state.machines.clear()
 	state._next_machine_id = 1
 	var machines_list: Array = data.get("machines", [])
@@ -98,7 +109,11 @@ static func from_dict(data: Dictionary, state: GameState) -> bool:
 		if m_dict.has("id"):
 			machine.id = int(m_dict["id"])
 			state._next_machine_id = max(state._next_machine_id, machine.id + 1)
-		if machine is ReactorMachine:
+		if machine is AutoExtractor and m_dict.has("deposit_bonus_multiplier"):
+			var ext := machine as AutoExtractor
+			ext.linked_deposit_id = str(m_dict.get("linked_deposit_id", ext.linked_deposit_id))
+			ext.deposit_bonus_multiplier = max(1.0, float(m_dict.get("deposit_bonus_multiplier", ext.deposit_bonus_multiplier)))
+		elif machine is ReactorMachine:
 			var rm := machine as ReactorMachine
 			var c_state: int = int(m_dict.get("chamber_state", ReactionChamber.State.IDLE))
 			if c_state == ReactionChamber.State.PROCESSING:
@@ -106,9 +121,6 @@ static func from_dict(data: Dictionary, state: GameState) -> bool:
 				rm.chamber.active_recipe_id = str(m_dict.get("chamber_recipe", rm.recipe_id))
 				rm.chamber.current_progress_sec = float(m_dict.get("chamber_progress_sec", 0.0))
 				rm.chamber.total_duration_sec = max(0.05, float(m_dict.get("chamber_duration_sec", 1.0)))
-
-	if state.has_method("deserialize_extra") and data.has("extra"):
-		state.call("deserialize_extra", data["extra"])
 	return true
 
 ## Simulates `elapsed_seconds` of offline production (clamped to `max_offline_seconds`).

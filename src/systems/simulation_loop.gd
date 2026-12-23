@@ -31,6 +31,8 @@ func step() -> void:
 	step_dt(FIXED_STEP)
 
 ## Runs a single simulation step with an explicit delta `dt` (used by fixed-step and offline replay).
+## Note: Mission evaluation is triggered by the game controller (main.gd) rather than
+## inside the physics step so energy/power accounting stays strictly deterministic.
 func step_dt(dt: float) -> void:
 	state.step_surge(dt)
 	state.planet.step(dt, state)
