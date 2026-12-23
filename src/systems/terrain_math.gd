@@ -57,11 +57,12 @@ static func get_normal(x: float, z: float) -> Vector3:
 	return Vector3(h_l - h_r, 2.0 * EPS, h_d - h_u).normalized()
 
 static func get_biome_color(x: float, z: float, awakened_ratio: float = 0.0) -> Color:
-	var c_landing := Color(0.18, 0.22, 0.28)
-	var c_cryo := Color(0.24, 0.36, 0.48)
-	var c_volcanic := Color(0.32, 0.19, 0.16)
-	var c_uranium := Color(0.18, 0.27, 0.19)
-	var c_astral := Color(0.24, 0.16, 0.34)
+	# Richer, darker alien basalt palette (~28% darker) so emissive neon pops sharply
+	var c_landing := Color(0.11, 0.14, 0.19)
+	var c_cryo := Color(0.14, 0.23, 0.33)
+	var c_volcanic := Color(0.22, 0.12, 0.10)
+	var c_uranium := Color(0.11, 0.19, 0.12)
+	var c_astral := Color(0.16, 0.10, 0.24)
 
 	var col: Color = c_landing
 	var w_cryo: float = _smooth_band(-x - 6.0, 0.0, 12.0)
@@ -76,15 +77,50 @@ static func get_biome_color(x: float, z: float, awakened_ratio: float = 0.0) -> 
 
 	# Subtle height rock tinting
 	var h: float = get_height(x, z)
-	col = col.lerp(col.lightened(0.22), clamp(h / 12.0, 0.0, 0.45))
+	col = col.lerp(col.lightened(0.24), clamp(h / 12.0, 0.0, 0.42))
 
 	# Subtle living teal/emerald bloom tint as alien hubs awaken the planet
 	var ratio: float = clamp(awakened_ratio, 0.0, 1.0)
 	if ratio > 0.0:
-		var life_tint := Color(0.22, 0.45, 0.42)
-		col = col.lerp(life_tint, ratio * 0.22)
+		var life_tint := Color(0.14, 0.32, 0.30)
+		col = col.lerp(life_tint, ratio * 0.24)
 
 	return col
+
+## Deterministic basalt rock spire positions shared by both rendering and obstacle collision.
+static func get_rock_positions() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for i in 38:
+		var angle: float = float(i) * 2.39996
+		var radius: float = 11.0 + fmod(float(i) * 7.3, 42.0)
+		var rx: float = cos(angle) * radius
+		var rz: float = sin(angle) * radius
+		if _is_near_flat_pad(rx, rz, 6.2):
+			continue
+		var h: float = 1.2 + fmod(float(i) * 1.37, 3.8)
+		var top_r: float = 0.25 + fmod(float(i) * 0.19, 0.7)
+		var bot_r: float = top_r + 0.65
+		result.append({
+			"pos": Vector3(rx, get_height(rx, rz), rz),
+			"top_radius": top_r,
+			"radius": bot_r,
+			"height": h,
+			"rot": Vector3(sin(float(i)) * 0.14, float(i) * 0.9, cos(float(i)) * 0.12)
+		})
+	return result
+
+static func _is_near_flat_pad(x: float, z: float, min_dist: float) -> bool:
+	if Vector2(x, z).length() < min_dist + 2.0:
+		return true
+	for d in PlanetGrid.DEPOSIT_DEFS:
+		var dp: Vector3 = d["position"]
+		if Vector2(x - dp.x, z - dp.z).length() < min_dist:
+			return true
+	for hub_id in PlanetGrid.HUB_DEFS.keys():
+		var hp: Vector3 = PlanetGrid.HUB_DEFS[hub_id]["position"]
+		if Vector2(x - hp.x, z - hp.z).length() < min_dist + 1.0:
+			return true
+	return false
 
 static func _smooth_band(val: float, edge0: float, edge1: float) -> float:
 	var t: float = clamp((val - edge0) / max(0.001, edge1 - edge0), 0.0, 1.0)
