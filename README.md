@@ -14,7 +14,9 @@ Synthesize elements across 4 chemical & exotic tiers (`kW` → `MW` → `GW` →
 
 ---
 
-## Key Features (`v0.5.0`)
+## Key Features (`v0.6.0`)
+
+* **CC0 3D Visual Assets & Red Panda Chemist:** Switchable `AssetCatalog` (`mixed` default, `kenney`, `procedural` via `PC_ASSET_THEME`) featuring an animated Quaternius Red Panda astronaut with custom petite proportions and a 7-segment wagging ringed tail, KayKit drills/reactors/hubs/props, Quaternius Geodesic Dome core, Kenney split-surface glowing crystal deposits, and dark angular basalt spires (`3.7 MB` curated library).
 
 * **4-Tier Chemistry & Balanced Economy:** 8 elements (`H`, `He`, `C`, `O`, `S`, `Fe`, `U`, `EX_119`), 6 compounds (`H2O`, `CH4`, `CO2`, `H2SO4`, `Fe2O3`, `QUANTUM_CORE`), and 10 exothermic/nuclear/exotic recipes — including `Methane Combustion Turbine`.
 * **Deadlock-Free Automation & Spatial Synergy:** 17 deployable extractors and reactors with fair-share per-element storage reservation, escalating build costs (`1.22^owned`), `On/Off` toggling, 75% paid-cost dismantle refunds, clean steady-state power telemetry, deposit synergy tethers (`x1.5`–`x3.0`), and global Alien Hub reaction yield multipliers (up to `2.75x`).
@@ -45,7 +47,7 @@ Synthesize elements across 4 chemical & exotic tiers (`kW` → `MW` → `GW` →
 
 ## Running Tests
 
-Run the full automated headless test suite (**92 tests**):
+Run the full automated headless test suite (**95 tests**):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1
@@ -59,14 +61,15 @@ Set `$env:GODOT_BIN` if your Godot executable is not located at `%USERPROFILE%\D
 
 ```
 project_chemical/
-├── project.godot               # Godot 4.7 project configuration (1920x1080, 4x MSAA, v0.5.0)
+├── project.godot               # Godot 4.7 project configuration (1920x1080, 4x MSAA, v0.6.0)
+├── assets/models/              # Curated 3.7 MB CC0 .glb/.gltf models (Quaternius, KayKit, Kenney)
 ├── src/
 │   ├── core/                   # ElementData, EnergySystem, PlayerInventory, ReactionChamber, Machines
 │   ├── shaders/                # alien_terrain.gdshader (procedural rock noise, contours, pad grid)
 │   ├── systems/                # GameState, SimulationLoop, TechTree, MissionSystem, PrestigeSystem,
-│   │                           # PlanetGrid, TerrainMath, SaveSystem (v2), SynthAudio
+│   │                           # PlanetGrid, TerrainMath, SaveSystem (v2), SynthAudio, AssetCatalog
 │   ├── scenes/                 # main.tscn/.gd, world_3d.tscn/.gd, minimap.gd, compass_bar.gd
-│   └── tests/                  # 92 headless unit, scene integration & E2E tests
+│   └── tests/                  # 95 headless unit, scene integration & E2E tests
 ├── tools/run_tests.ps1         # Automated headless test runner
 ├── GAME_DESIGN.md              # Game Design Document
 ├── PROJECT_GUIDELINES.md       # Engineering & change management guidelines
@@ -87,5 +90,5 @@ project_chemical/
 
 ## Project Status
 
-* **Status:** Playable Full 3D 1080p Release (`v0.5.0`) — 92/92 Headless Tests Passing
-* **Version:** 0.5.0
+* **Status:** Playable Full 3D 1080p Release (`v0.6.0`) — 95/95 Headless Tests Passing
+* **Version:** 0.6.0

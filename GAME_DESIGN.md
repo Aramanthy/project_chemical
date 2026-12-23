@@ -38,11 +38,12 @@ The planet contains dormant alien power stations, containment towers, and energy
 
 ---
 
-## 4. System Architecture (`v0.5.0`)
+## 4. System Architecture (`v0.6.0`)
 
 All core simulation logic is headless and completely independent of Godot rendering nodes:
 
 ```
+assets/models/                # Curated 3.7 MB CC0 3D library (Quaternius, KayKit, Kenney)
 src/
 ├── core/
 │   ├── element_data.gd        # 8 elements, 6 compounds, 10 chemical/exotic recipes
@@ -64,13 +65,14 @@ src/
 │   ├── mission_system.gd      # 10 sequential milestone missions + rewards
 │   ├── prestige_system.gd     # Star-Forge Ascension & permanent Dark Catalysts
 │   ├── save_system.gd         # Save v2 JSON persistence (v1 compatible) + 24h offline replay
-│   └── synth_audio.gd         # 9 procedural PCM SFX + loopable ambient drone
+│   ├── synth_audio.gd         # 9 procedural PCM SFX + loopable ambient drone
+│   └── asset_catalog.gd       # Switchable CC0 3D themes, grounding, crystal shader & panda rig
 ├── scenes/
 │   ├── main.tscn / main.gd    # 1080p full-screen HUD, 6-tab Command Deck, Title & Modals
 │   ├── world_3d.tscn / .gd    # Sculpted 3D terrain, sky spectacle, animated rigs & Ghost Build
 │   ├── compass_bar.gd         # Scrolling horizon compass tape with hub/deposit markers
 │   └── minimap.gd             # Live 230x230 planetary radar widget
-└── tests/                     # 92 headless unit, scene integration & E2E tests
+└── tests/                     # 95 headless unit, scene integration & E2E tests
 ```
 
 
