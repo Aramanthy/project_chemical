@@ -10,6 +10,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- None
+
+### Changed
+- None
+
+### Deprecated
+- None
+
+### Removed
+- None
+
+### Fixed
+- None
+
+### Security
+- None
+
+---
+
+## [0.5.0] - 2026-12-23
+
+### Added
 - 1080p (`1920×1080`) base display resolution with `canvas_items`/`expand` stretch mode and 4x 3D MSAA (`msaa_3d=2`).
 - `F11` fullscreen toggle keybind and `[F11] Full` button in the Top Bar.
 - `test_display_1080p_configuration()` verifying 1080p settings and `SubViewport` MSAA (82 tests total).
@@ -41,7 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - None
 
 ### Fixed
-- None
+- Fixed two-letter intercardinal label clipping (`NE`/`NW`/`SE`/`SW`) in `CompassBar`.
 
 ### Security
 - None

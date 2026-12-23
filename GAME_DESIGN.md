@@ -38,7 +38,7 @@ The planet contains dormant alien power stations, containment towers, and energy
 
 ---
 
-## 4. System Architecture (`v0.4.0`)
+## 4. System Architecture (`v0.5.0`)
 
 All core simulation logic is headless and completely independent of Godot rendering nodes:
 
@@ -46,28 +46,31 @@ All core simulation logic is headless and completely independent of Godot render
 src/
 ├── core/
 │   ├── element_data.gd        # 8 elements, 6 compounds, 10 chemical/exotic recipes
-│   ├── energy_system.gd       # Joules, net/draw/peak Watts, J..ZJ formatting
+│   ├── energy_system.gd       # Joules, isolated steady-state net/draw/peak Watts, J..ZJ formatting
 │   ├── reaction_chamber.gd    # Exothermic reaction runner with float-safe carry-over
-│   ├── player_inventory.gd    # Raw-element capacity ledger (uncapped compounds)
-│   ├── machine.gd             # Base deployable machine + 75% dismantle refund
-│   ├── auto_extractor.gd      # Continuous extraction + deposit synergy + Surge boost
+│   ├── player_inventory.gd    # Raw-element capacity ledger + dump_element() (uncapped compounds)
+│   ├── machine.gd             # Base deployable machine + paid-cost 75% dismantle refund
+│   ├── auto_extractor.gd      # Continuous extraction + fair-share anti-deadlock + synergy + Surge
 │   ├── reactor_machine.gd     # Repeating recipe reactor feeding the energy grid
-│   └── machine_catalog.gd     # 16 machine definitions across Tiers 1–4
+│   └── machine_catalog.gd     # 17 rebalanced machine definitions across Tiers 1–4
+├── shaders/
+│   └── alien_terrain.gdshader # Procedural rock grain noise, contours & tactical pad grid
 ├── systems/
-│   ├── game_state.gd          # Aggregate root + Catalytic Surge + element rate telemetry
+│   ├── game_state.gd          # Aggregate root + escalating costs + blackout + Surge + element rates
 │   ├── simulation_loop.gd     # Deterministic fixed-timestep (0.1s) driver
-│   ├── planet_grid.gd         # 8 rich deposits, 4 alien hubs, synergy & biome lookup
-│   ├── terrain_math.gd        # Deterministic alien heights, normals & biome colors
+│   ├── planet_grid.gd         # 8 deposits, 4 hubs (+yield multipliers), collision & clear placement
+│   ├── terrain_math.gd        # Deterministic alien heights, normals, biome colors & shared rocks
 │   ├── tech_tree.gd           # 8 scaling upgrades & Tier 3/4 unlock gates
 │   ├── mission_system.gd      # 10 sequential milestone missions + rewards
 │   ├── prestige_system.gd     # Star-Forge Ascension & permanent Dark Catalysts
 │   ├── save_system.gd         # Save v2 JSON persistence (v1 compatible) + 24h offline replay
 │   └── synth_audio.gd         # 9 procedural PCM SFX + loopable ambient drone
 ├── scenes/
-│   ├── main.tscn / main.gd    # Full-screen 3D HUD, 6-tab Command Deck, Title & Modals
+│   ├── main.tscn / main.gd    # 1080p full-screen HUD, 6-tab Command Deck, Title & Modals
 │   ├── world_3d.tscn / .gd    # Sculpted 3D terrain, sky spectacle, animated rigs & Ghost Build
-│   └── minimap.gd             # Live 180x180 planetary radar widget
-└── tests/                     # 81 headless unit, scene integration & E2E tests
+│   ├── compass_bar.gd         # Scrolling horizon compass tape with hub/deposit markers
+│   └── minimap.gd             # Live 230x230 planetary radar widget
+└── tests/                     # 92 headless unit, scene integration & E2E tests
 ```
 
 
