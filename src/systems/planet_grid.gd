@@ -10,6 +10,7 @@ signal planet_awakened()
 
 const WORLD_HALF_EXTENT: float = 60.0
 const INTERACTION_RANGE: float = 4.5
+const DEPOSIT_SYNERGY_RANGE: float = 6.5
 
 const DEPOSIT_DEFS: Array[Dictionary] = [
 	{
@@ -53,6 +54,20 @@ const DEPOSIT_DEFS: Array[Dictionary] = [
 		"element": "EX_119",
 		"position": Vector3(0.0, 0.0, -34.0),
 		"richness": 3.0
+	},
+	{
+		"id": "dep_s_volcano",
+		"name": "Sulfur Fumarole",
+		"element": "S",
+		"position": Vector3(16.0, 0.0, 4.0),
+		"richness": 1.8
+	},
+	{
+		"id": "dep_fe_ridge",
+		"name": "Ferric Basalt Ridge",
+		"element": "Fe",
+		"position": Vector3(-18.0, 0.0, -14.0),
+		"richness": 1.8
 	}
 ]
 
@@ -73,6 +88,15 @@ const HUB_DEFS: Dictionary = {
 		"required_energy": 25000000.0,
 		"required_elements": { "CH4": 5.0 },
 		"passive_power_watts": 1000000.0,
+		"is_core": false
+	},
+	"hub_gamma": {
+		"id": "hub_gamma",
+		"name": "Gamma Acid-Thermal Spire",
+		"position": Vector3(20.0, 0.0, -4.0),
+		"required_energy": 8000000.0,
+		"required_elements": { "H2SO4": 3.0 },
+		"passive_power_watts": 350000.0,
 		"is_core": false
 	},
 	"planetary_core": {
@@ -141,6 +165,32 @@ func get_nearest_hub(pos: Vector3, max_range: float = INTERACTION_RANGE) -> Dict
 			best_dist = dist
 			best = h
 	return best
+
+## Returns the closest deposit matching `element_id` within `max_range` of `pos` (for extractor synergy).
+func find_matching_deposit(pos: Vector3, element_id: String, max_range: float = DEPOSIT_SYNERGY_RANGE) -> Dictionary:
+	var best: Dictionary = {}
+	var best_dist: float = max_range
+	for d in deposits:
+		if str(d.get("element", "")) != element_id:
+			continue
+		var d_pos: Vector3 = d["position"]
+		var dist: float = Vector2(pos.x - d_pos.x, pos.z - d_pos.z).length()
+		if dist <= best_dist:
+			best_dist = dist
+			best = d
+	return best
+
+## Classifies the planetary biome at XZ coordinate `pos`.
+static func get_biome_at(pos: Vector3) -> String:
+	if pos.z < -26.0:
+		return "astral_rift"
+	if pos.x > 10.0 and pos.z <= -6.0:
+		return "uranium_crater"
+	if pos.x > 10.0 and pos.z > -6.0:
+		return "volcanic_badlands"
+	if pos.x < -10.0:
+		return "cryo_flats"
+	return "landing_basin"
 
 ## Mines the nearest deposit within `max_range` of `player_position`, scaling by richness and tech.
 func mine_nearest_deposit(state: GameState, base_amount: float = 2.0, max_range: float = INTERACTION_RANGE) -> Dictionary:

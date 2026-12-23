@@ -7,6 +7,8 @@ extends Machine
 var element_id: String = ""
 var rate_per_sec: float = 1.0
 var rate_multiplier: float = 1.0
+var deposit_bonus_multiplier: float = 1.0
+var linked_deposit_id: String = ""
 
 func step(dt: float, state: GameState) -> void:
 	if not enabled:
@@ -22,5 +24,6 @@ func step(dt: float, state: GameState) -> void:
 	if not _draw_power(dt, state):
 		return
 
-	inv.add_element(element_id, rate_per_sec * rate_multiplier * dt)
+	var surge_mult: float = state.get_active_surge_multiplier()
+	inv.add_element(element_id, rate_per_sec * rate_multiplier * deposit_bonus_multiplier * surge_mult * dt)
 	status = Status.RUNNING

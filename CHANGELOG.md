@@ -49,6 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stage 5 — 3D Third-Person Prototype:**
   - `PlanetWorld3D` (`src/scenes/world_3d.gd` & `src/scenes/world_3d.tscn`) rendering a 3D planetary surface, third-person chemist avatar with visor, over-the-shoulder camera rig (`WASD` move, `Q`/`E` camera yaw, `F`/`Space` context interaction), glowing 3D element deposits, alien monoliths, and deployed 3D machine meshes.
   - Embedded live 3D `SubViewport` and proximity status prompt inside `main.tscn` / `main.gd` + 4 integration tests in `test_world_3d.gd` (58 tests total).
+- **Milestone 1 — Deep Chemistry, Spatial Synergy & Catalytic Surge:**
+  - Extended `ElementData` with `COMPOUNDS` dictionary, substance lookup/color helpers, and 5 new recipes (`methane_combustion`, `sulfuric_acid`, `thermite_ignition`, `helium_breeder`, `zero_point_catalysis`).
+  - Extended `EnergySystem` with `peak_power_watts`, `current_draw_watts`, `net_power_watts`, and `EJ`/`ZJ` formatting.
+  - Added 6 new machines (`extractor_s`, `extractor_fe`, `reactor_acid`, `reactor_thermite`, `reactor_breeder`, `reactor_zeropoint`) and descriptions across `MachineCatalog`.
+  - Added spatial deposit synergy (`DEPOSIT_SYNERGY_RANGE = 6.5`), 2 Tier 2 deposits (`dep_s_volcano`, `dep_fe_ridge`), `hub_gamma` Acid-Thermal Spire, and biome classification in `PlanetGrid`.
+  - Added Catalytic Surge overdrive (`GameState`), `movement_thrusters` and `surge_capacitor` upgrades (`TechTree`), machine toggle/dismantle (75% refund), and live element flow telemetry (`get_element_rates`).
+  - Added 7 unit tests in `test_deep_chemistry.gd` (65 tests total).
 
 ### Changed
 - Inventory capacity now applies only to raw elements; reaction compounds (e.g. `H2O`, `CH4`) are stored uncapped.
