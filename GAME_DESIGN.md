@@ -38,31 +38,36 @@ The planet contains dormant alien power stations, containment towers, and energy
 
 ---
 
-## 4. System Architecture (Phase 1 Focus)
+## 4. System Architecture (`v0.4.0`)
 
 All core simulation logic is headless and completely independent of Godot rendering nodes:
 
 ```
 src/
 ├── core/
-│   ├── element_data.gd        # Elements, compounds, atomic mass, reaction energy (Joules/mol)
-│   ├── energy_system.gd       # Total stored energy, real-time power rate (W/s), peak production
-│   ├── reaction_chamber.gd    # Consumes elements, triggers reactions, outputs energy + byproducts
-│   ├── player_inventory.gd    # Carried elements, capacity (raw elements only)
-│   ├── machine.gd             # Base class for deployable machines + status model   [Stage 1 ✅]
-│   ├── auto_extractor.gd      # Continuous element extraction with power draw       [Stage 1 ✅]
-│   ├── reactor_machine.gd     # Repeating recipe reactor feeding the energy grid    [Stage 1 ✅]
-│   └── machine_catalog.gd     # Machine definitions, build costs, factory           [Stage 1 ✅]
+│   ├── element_data.gd        # 8 elements, 6 compounds, 10 chemical/exotic recipes
+│   ├── energy_system.gd       # Joules, net/draw/peak Watts, J..ZJ formatting
+│   ├── reaction_chamber.gd    # Exothermic reaction runner with float-safe carry-over
+│   ├── player_inventory.gd    # Raw-element capacity ledger (uncapped compounds)
+│   ├── machine.gd             # Base deployable machine + 75% dismantle refund
+│   ├── auto_extractor.gd      # Continuous extraction + deposit synergy + Surge boost
+│   ├── reactor_machine.gd     # Repeating recipe reactor feeding the energy grid
+│   └── machine_catalog.gd     # 16 machine definitions across Tiers 1–4
 ├── systems/
-│   ├── game_state.gd          # Aggregate root: energy, storage, machines           [Stage 1 ✅]
-│   ├── simulation_loop.gd     # Deterministic fixed-timestep (0.1s) driver          [Stage 1 ✅]
-│   ├── planet_grid.gd         # Coordinate-based planetary resource nodes & hubs    [Stage 4 ✅]
-│   ├── tech_tree.gd           # Energy-based upgrades, capacity expansions, recipe unlocks [Stage 2 ✅]
-│   └── save_system.gd         # JSON state persistence and offline energy calculation     [Stage 3 ✅]
+│   ├── game_state.gd          # Aggregate root + Catalytic Surge + element rate telemetry
+│   ├── simulation_loop.gd     # Deterministic fixed-timestep (0.1s) driver
+│   ├── planet_grid.gd         # 8 rich deposits, 4 alien hubs, synergy & biome lookup
+│   ├── terrain_math.gd        # Deterministic alien heights, normals & biome colors
+│   ├── tech_tree.gd           # 8 scaling upgrades & Tier 3/4 unlock gates
+│   ├── mission_system.gd      # 10 sequential milestone missions + rewards
+│   ├── prestige_system.gd     # Star-Forge Ascension & permanent Dark Catalysts
+│   ├── save_system.gd         # Save v2 JSON persistence (v1 compatible) + 24h offline replay
+│   └── synth_audio.gd         # 9 procedural PCM SFX + loopable ambient drone
 ├── scenes/
-│   ├── main.tscn              # HUD, automation controls, and embedded 3D viewport  [Stage 5 ✅]
-│   └── world_3d.tscn          # Third-person 3D planetary exploration prototype     [Stage 5 ✅]
-└── tests/                     # 58 headless unit + scene integration tests          [Stages 0–5 ✅]
+│   ├── main.tscn / main.gd    # Full-screen 3D HUD, 6-tab Command Deck, Title & Modals
+│   ├── world_3d.tscn / .gd    # Sculpted 3D terrain, sky spectacle, animated rigs & Ghost Build
+│   └── minimap.gd             # Live 180x180 planetary radar widget
+└── tests/                     # 81 headless unit, scene integration & E2E tests
 ```
 
 
