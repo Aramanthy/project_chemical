@@ -18,6 +18,7 @@ static func to_dict(state: GameState, timestamp_unix: int = -1) -> Dictionary:
 			"id": m.id,
 			"def_id": m.def_id,
 			"enabled": m.enabled,
+			"paid_cost_joules": m.paid_cost_joules,
 			"pos": { "x": m.world_position.x, "y": m.world_position.y, "z": m.world_position.z }
 		}
 		if m is AutoExtractor:
@@ -102,6 +103,7 @@ static func from_dict(data: Dictionary, state: GameState) -> bool:
 		if machine == null:
 			continue
 		machine.enabled = bool(m_dict.get("enabled", true))
+		machine.paid_cost_joules = max(0.0, float(m_dict.get("paid_cost_joules", 0.0)))
 		if m_dict.has("pos") and m_dict["pos"] is Dictionary:
 			var p: Dictionary = m_dict["pos"]
 			machine.world_position = Vector3(float(p.get("x", 0.0)), float(p.get("y", 0.0)), float(p.get("z", 0.0)))

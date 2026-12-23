@@ -41,7 +41,7 @@ const DEFS: Dictionary = {
 		"tier": ElementData.Tier.TIER_1_LIGHT,
 		"recipe": "combustion_water",
 		"power_draw_watts": 0.0,
-		"build_cost_joules": 300000.0
+		"build_cost_joules": 600000.0
 	},
 	"reactor_methane": {
 		"name": "Methane Synthesis Reactor",
@@ -50,7 +50,16 @@ const DEFS: Dictionary = {
 		"tier": ElementData.Tier.TIER_1_LIGHT,
 		"recipe": "hydrocarbon_methane",
 		"power_draw_watts": 0.0,
-		"build_cost_joules": 800000.0
+		"build_cost_joules": 1800000.0
+	},
+	"reactor_methane_burner": {
+		"name": "Methane Combustion Turbine",
+		"description": "Burns CH4 + 2O into CO2 + 2H2O releasing 1.45 MJ per cycle.",
+		"type": "reactor",
+		"tier": ElementData.Tier.TIER_1_LIGHT,
+		"recipe": "methane_combustion",
+		"power_draw_watts": 5000.0,
+		"build_cost_joules": 2400000.0
 	},
 	"extractor_s": {
 		"name": "Sulfur Fumarole Tap",
@@ -79,7 +88,7 @@ const DEFS: Dictionary = {
 		"tier": ElementData.Tier.TIER_2_REFINED,
 		"recipe": "sulfuric_acid",
 		"power_draw_watts": 10000.0,
-		"build_cost_joules": 1200000.0
+		"build_cost_joules": 4500000.0
 	},
 	"reactor_thermite": {
 		"name": "Thermite Furnace",
@@ -88,7 +97,7 @@ const DEFS: Dictionary = {
 		"tier": ElementData.Tier.TIER_2_REFINED,
 		"recipe": "thermite_ignition",
 		"power_draw_watts": 15000.0,
-		"build_cost_joules": 2200000.0
+		"build_cost_joules": 9000000.0
 	},
 	"extractor_u": {
 		"name": "Uranium Deep Drill",
@@ -107,7 +116,7 @@ const DEFS: Dictionary = {
 		"tier": ElementData.Tier.TIER_3_HEAVY,
 		"recipe": "hydrogen_fusion",
 		"power_draw_watts": 25000.0,
-		"build_cost_joules": 10000000.0
+		"build_cost_joules": 45000000.0
 	},
 	"reactor_breeder": {
 		"name": "Helium-Iron Breeder",
@@ -116,7 +125,7 @@ const DEFS: Dictionary = {
 		"tier": ElementData.Tier.TIER_3_HEAVY,
 		"recipe": "helium_breeder",
 		"power_draw_watts": 80000.0,
-		"build_cost_joules": 35000000.0
+		"build_cost_joules": 120000000.0
 	},
 	"reactor_fission": {
 		"name": "Uranium Fission Core",
@@ -125,7 +134,7 @@ const DEFS: Dictionary = {
 		"tier": ElementData.Tier.TIER_3_HEAVY,
 		"recipe": "uranium_fission",
 		"power_draw_watts": 100000.0,
-		"build_cost_joules": 50000000.0
+		"build_cost_joules": 450000000.0
 	},
 	"extractor_ex119": {
 		"name": "Astralium Synthesizer Rig",
@@ -144,7 +153,7 @@ const DEFS: Dictionary = {
 		"tier": ElementData.Tier.TIER_4_EXOTIC,
 		"recipe": "astral_annihilation",
 		"power_draw_watts": 10000000.0,
-		"build_cost_joules": 2500000000.0
+		"build_cost_joules": 8000000000.0
 	},
 	"reactor_zeropoint": {
 		"name": "Zero-Point Catalyst Engine",
@@ -153,7 +162,7 @@ const DEFS: Dictionary = {
 		"tier": ElementData.Tier.TIER_4_EXOTIC,
 		"recipe": "zero_point_catalysis",
 		"power_draw_watts": 25000000.0,
-		"build_cost_joules": 15000000000.0
+		"build_cost_joules": 80000000000.0
 	}
 }
 

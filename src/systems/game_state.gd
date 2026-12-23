@@ -12,6 +12,7 @@ signal surge_changed(charge: float, remaining_sec: float)
 signal surge_activated(multiplier: float, duration_sec: float)
 
 const SURGE_MAX_CHARGE: float = 100.0
+const MACHINE_COST_SCALE: float = 1.22
 
 var energy: EnergySystem = EnergySystem.new()
 var inventory: PlayerInventory = PlayerInventory.new()
@@ -28,16 +29,20 @@ var _next_machine_id: int = 1
 
 func _init() -> void:
 	tech_tree.upgrade_purchased.connect(_on_upgrade_purchased)
+	planet.hub_activated.connect(_on_hub_state_changed)
 
 func _on_upgrade_purchased(_upgrade_id: String, _new_level: int) -> void:
 	apply_tech_modifiers()
 
-## Synchronizes inventory capacity and all machine multipliers with current TechTree and Prestige levels.
+func _on_hub_state_changed(_hub_id: String) -> void:
+	apply_tech_modifiers()
+
+## Synchronizes inventory capacity and all machine multipliers with current TechTree, Prestige, and Hub levels.
 func apply_tech_modifiers() -> void:
 	inventory.max_capacity = tech_tree.get_max_storage_capacity()
 	var ext_mult: float = tech_tree.get_extractor_rate_multiplier() * prestige.get_extraction_multiplier()
 	var spd_mult: float = tech_tree.get_reaction_speed_multiplier()
-	var yld_mult: float = tech_tree.get_reaction_yield_multiplier() * prestige.get_energy_multiplier()
+	var yld_mult: float = tech_tree.get_reaction_yield_multiplier() * prestige.get_energy_multiplier() * planet.get_hub_yield_multiplier()
 	for m in machines:
 		_apply_modifiers_to_machine(m, ext_mult, spd_mult, yld_mult)
 
@@ -49,10 +54,10 @@ func _apply_modifiers_to_machine(m: Machine, ext_mult: float, spd_mult: float, y
 		rm.chamber.speed_multiplier = spd_mult
 		rm.chamber.yield_multiplier = yld_mult
 
-## Applies current reaction speed and yield multipliers (including Prestige) to a handheld ReactionChamber.
+## Applies current reaction speed and yield multipliers (including Prestige & Hubs) to a handheld ReactionChamber.
 func sync_chamber_modifiers(chamber: ReactionChamber) -> void:
 	chamber.speed_multiplier = tech_tree.get_reaction_speed_multiplier()
-	chamber.yield_multiplier = tech_tree.get_reaction_yield_multiplier() * prestige.get_energy_multiplier()
+	chamber.yield_multiplier = tech_tree.get_reaction_yield_multiplier() * prestige.get_energy_multiplier() * planet.get_hub_yield_multiplier()
 
 ## Purchases an upgrade through the TechTree and immediately applies its effects.
 func purchase_upgrade(upgrade_id: String) -> bool:
@@ -139,12 +144,41 @@ func add_machine(machine: Machine) -> Machine:
 		machine,
 		tech_tree.get_extractor_rate_multiplier() * prestige.get_extraction_multiplier(),
 		tech_tree.get_reaction_speed_multiplier(),
-		tech_tree.get_reaction_yield_multiplier() * prestige.get_energy_multiplier()
+		tech_tree.get_reaction_yield_multiplier() * prestige.get_energy_multiplier() * planet.get_hub_yield_multiplier()
 	)
 	sync_machine_synergy(machine)
 	machines.append(machine)
 	machine_added.emit(machine)
 	return machine
+
+func count_machines_of_type(def_id: String) -> int:
+	var count: int = 0
+	for m in machines:
+		if m.def_id == def_id:
+			count += 1
+	return count
+
+func get_machine_build_cost(def_id: String) -> float:
+	var base: float = MachineCatalog.get_build_cost(def_id)
+	var owned: int = count_machines_of_type(def_id)
+	return round(base * pow(MACHINE_COST_SCALE, float(owned)))
+
+## Counts distinct raw element types currently mined by enabled AutoExtractors.
+func get_distinct_extractor_element_count() -> int:
+	var seen: Dictionary = {}
+	for m in machines:
+		if m.enabled and m is AutoExtractor:
+			seen[(m as AutoExtractor).element_id] = true
+	return seen.size()
+
+## True when stored energy is nearly zero and at least one enabled machine is stalled for power.
+func is_power_blackout() -> bool:
+	if energy.current_energy_joules >= 100.0:
+		return false
+	for m in machines:
+		if m.enabled and m.status == Machine.Status.NO_POWER:
+			return true
+	return false
 
 ## Pays the build cost in energy and deploys the machine if unlocked and affordable.
 ## Returns null (and spends nothing) if unknown, locked, or energy is insufficient.
@@ -154,8 +188,10 @@ func build_machine(def_id: String) -> Machine:
 	var machine: Machine = MachineCatalog.create(def_id)
 	if machine == null:
 		return null
-	if not energy.consume_energy(MachineCatalog.get_build_cost(def_id)):
+	var cost: float = get_machine_build_cost(def_id)
+	if not energy.consume_energy(cost, false):
 		return null
+	machine.paid_cost_joules = cost
 	return add_machine(machine)
 
 ## Pays the build cost and deploys the machine at a specific 3D position with synergy linking.
@@ -165,8 +201,10 @@ func build_machine_at(def_id: String, pos: Vector3) -> Machine:
 	var machine: Machine = MachineCatalog.create(def_id)
 	if machine == null:
 		return null
-	if not energy.consume_energy(MachineCatalog.get_build_cost(def_id)):
+	var cost: float = get_machine_build_cost(def_id)
+	if not energy.consume_energy(cost, false):
 		return null
+	machine.paid_cost_joules = cost
 	machine.world_position = Vector3(pos.x, 0.0, pos.z)
 	return add_machine(machine)
 
@@ -179,7 +217,7 @@ func remove_machine(machine_id: int) -> bool:
 			return true
 	return false
 
-## Dismantles a machine and refunds 75% of its build cost in energy. Returns refund amount.
+## Dismantles a machine and refunds 75% of its paid build cost in energy. Returns refund amount.
 func dismantle_machine(machine_id: int) -> float:
 	var machine: Machine = get_machine(machine_id)
 	if machine == null:
@@ -187,7 +225,7 @@ func dismantle_machine(machine_id: int) -> float:
 	var refund: float = machine.get_dismantle_refund()
 	remove_machine(machine_id)
 	if refund > 0.0:
-		energy.add_energy(refund)
+		energy.add_energy(refund, false)
 	return refund
 
 ## Toggles a machine's enabled state. Returns true if the machine was found.

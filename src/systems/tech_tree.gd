@@ -118,7 +118,7 @@ func purchase(upgrade_id: String, energy: EnergySystem) -> bool:
 	if not can_purchase(upgrade_id, energy):
 		return false
 	var cost: float = get_next_cost(upgrade_id)
-	if not energy.consume_energy(cost):
+	if not energy.consume_energy(cost, false):
 		return false
 	var new_level: int = get_level(upgrade_id) + 1
 	levels[upgrade_id] = new_level

@@ -130,7 +130,7 @@ func evaluate(state: GameState) -> Array[String]:
 			completed_ids.append(m_id)
 			var reward: float = float(m.get("reward_joules", 0.0))
 			if reward > 0.0:
-				state.energy.add_energy(reward)
+				state.energy.add_energy(reward, false)
 			newly_completed.append(m_id)
 			mission_completed.emit(m_id, str(m["title"]), reward)
 		else:

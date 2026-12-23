@@ -351,7 +351,7 @@ func _on_build_pressed(def_id: String) -> void:
 		_play_sfx("ui_error")
 		_log("[color=red]%s requires a higher Tech Tier unlock![/color]" % MachineCatalog.get_def(def_id).get("name", def_id))
 		return
-	var cost: float = MachineCatalog.get_build_cost(def_id)
+	var cost: float = game_state.get_machine_build_cost(def_id)
 	if game_state.build_machine(def_id) == null:
 		_play_sfx("ui_error")
 		_log("[color=red]Not enough energy to build %s (needs %s).[/color]" % [
@@ -375,10 +375,12 @@ func _on_place_3d_pressed(def_id: String) -> void:
 func _on_machine_added(machine: Machine) -> void:
 	_log("[color=violet]Deployed #%d %s.[/color]" % [machine.id, machine.display_name])
 	_update_machine_list()
+	_update_upgrade_buttons()
 
 func _on_machine_removed(machine: Machine) -> void:
 	_log("[color=gray]Dismantled #%d %s.[/color]" % [machine.id, machine.display_name])
 	_update_machine_list()
+	_update_upgrade_buttons()
 
 func _on_machine_toggled(machine: Machine) -> void:
 	_play_sfx("ui_click")
@@ -491,11 +493,12 @@ func _update_upgrade_buttons() -> void:
 	for def_id in _build_btn_map.keys():
 		var bbtn: Button = _build_btn_map[def_id]
 		var mdef: Dictionary = MachineCatalog.get_def(def_id)
+		var dyn_cost: float = game_state.get_machine_build_cost(def_id)
 		if game_state.is_machine_unlocked(def_id):
-			bbtn.text = "Build %s (%s)" % [mdef["name"], EnergySystem.format_joules(mdef["build_cost_joules"])]
+			bbtn.text = "Build %s (%s)" % [mdef["name"], EnergySystem.format_joules(dyn_cost)]
 			bbtn.disabled = false
 		else:
-			bbtn.text = "[Locked Tier] %s (%s)" % [mdef["name"], EnergySystem.format_joules(mdef["build_cost_joules"])]
+			bbtn.text = "[Locked Tier] %s (%s)" % [mdef["name"], EnergySystem.format_joules(dyn_cost)]
 			bbtn.disabled = true
 		if _place_btn_map.has(def_id):
 			var pbtn: Button = _place_btn_map[def_id]
@@ -872,7 +875,7 @@ func _update_affordability_tints() -> void:
 	for def_id in _build_btn_map.keys():
 		var b: Button = _build_btn_map[def_id]
 		var can_buy: bool = game_state.is_machine_unlocked(def_id) \
-			and energy_system.has_energy(MachineCatalog.get_build_cost(def_id))
+			and energy_system.has_energy(game_state.get_machine_build_cost(def_id))
 		b.modulate = ready_col if can_buy else dim_col
 	for upgrade_id in _upgrade_btn_map.keys():
 		var u: Button = _upgrade_btn_map[upgrade_id]

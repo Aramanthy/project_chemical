@@ -16,14 +16,27 @@ func step(dt: float, state: GameState) -> void:
 		return
 
 	var inv: PlayerInventory = state.inventory
-	if PlayerInventory.is_capacity_limited(element_id) \
-			and inv.get_capacity_usage() >= inv.max_capacity - PlayerInventory.EPSILON:
+	var is_limited: bool = PlayerInventory.is_capacity_limited(element_id)
+	if is_limited and inv.get_capacity_usage() >= inv.max_capacity - PlayerInventory.EPSILON:
 		status = Status.OUTPUT_BLOCKED
 		return
+
+	# Fair-share per-element reservation prevents one fast extractor from starving others
+	var share_cap: float = inv.max_capacity
+	if is_limited:
+		var distinct_count: int = state.get_distinct_extractor_element_count()
+		if distinct_count >= 2:
+			share_cap = inv.max_capacity / float(distinct_count)
+			if inv.get_amount(element_id) >= share_cap - PlayerInventory.EPSILON:
+				status = Status.OUTPUT_BLOCKED
+				return
 
 	if not _draw_power(dt, state):
 		return
 
 	var surge_mult: float = state.get_active_surge_multiplier()
-	inv.add_element(element_id, rate_per_sec * rate_multiplier * deposit_bonus_multiplier * surge_mult * dt)
+	var produced: float = rate_per_sec * rate_multiplier * deposit_bonus_multiplier * surge_mult * dt
+	if is_limited and share_cap < inv.max_capacity:
+		produced = min(produced, max(0.0, share_cap - inv.get_amount(element_id)))
+	inv.add_element(element_id, produced)
 	status = Status.RUNNING
