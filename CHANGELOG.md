@@ -68,6 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added articulated animated chemist avatar (limbs, helmet/visor, inventory-tinted backpack tanks, sprint jetpack thruster cone), 3D mining laser beam + `CPUParticles3D` sparks, floating 3D popups, and interactive 3D Build Ghost mode with deposit synergy tethers.
   - Upgraded all deposits, auto-extractors (rotating drills + synergy tether), reactors (pulsing core + dual rotating containment rings), and alien hubs (stepped monolith, floating octahedron, rotating halo, sky-beacon beam).
   - Added 5 unit/integration tests in `test_terrain_and_visuals.gd` (74 tests total).
+- **Milestone 4 — Procedural Sci-Fi Synthesizer Audio Engine:**
+  - Added `SynthAudio` (`src/systems/synth_audio.gd`) synthesizing 9 16-bit mono PCM `AudioStreamWAV` clips (`22050 Hz`) in memory (`mine_ping`, `reaction_complete`, `build_deploy`, `upgrade_buy`, `hub_ignite`, `planet_awaken`, `surge_activate`, `ui_click`, `ui_error`) with an 8-voice polyphonic pool, mute toggle, and headless playback guard.
+  - Added 2 tests in `test_synth_audio.gd` (76 tests total).
 
 ### Changed
 - Inventory capacity now applies only to raw elements; reaction compounds (e.g. `H2O`, `CH4`) are stored uncapped.
