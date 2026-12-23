@@ -21,18 +21,19 @@ var _energy_produced_this_second: float = 0.0
 var _energy_consumed_this_second: float = 0.0
 var _second_timer: float = 0.0
 
-func add_energy(joules: float) -> void:
+func add_energy(joules: float, count_as_power: bool = true) -> void:
 	if joules <= 0.0:
 		return
 	current_energy_joules += joules
 	total_lifetime_energy += joules
-	_energy_produced_this_second += joules
+	if count_as_power:
+		_energy_produced_this_second += joules
 	energy_changed.emit(current_energy_joules, joules)
 
-func consume_energy(joules: float) -> bool:
+func consume_energy(joules: float, count_as_power: bool = true) -> bool:
 	if current_energy_joules >= joules:
 		current_energy_joules -= joules
-		if joules > 0.0:
+		if count_as_power and joules > 0.0:
 			_energy_consumed_this_second += joules
 		energy_changed.emit(current_energy_joules, -joules)
 		return true

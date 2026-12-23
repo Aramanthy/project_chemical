@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 1080p (`1920×1080`) base display resolution with `canvas_items`/`expand` stretch mode and 4x 3D MSAA (`msaa_3d=2`).
 - `F11` fullscreen toggle keybind and `[F11] Full` button in the Top Bar.
 - `test_display_1080p_configuration()` verifying 1080p settings and `SubViewport` MSAA (82 tests total).
+- **Milestone A — Economy Balance, Deadlock Prevention & Power Telemetry:**
+  - Separated steady-state power telemetry from lump-sum transactions (`count_as_power` parameter on `EnergySystem.add_energy`/`consume_energy`).
+  - Fair-share per-element capacity reservation in `AutoExtractor` when multiple extractor element types run concurrently, eliminating shared-inventory factory deadlocks, plus `PlayerInventory.dump_element()`.
+  - Added escalating machine build costs (`1.22^owned`), `paid_cost_joules` tracking (75% refund of actual paid cost), rebalanced reactor costs, `reactor_methane_burner` for `methane_combustion`, `GameState.is_power_blackout()`, and global alien hub reaction yield multipliers (`+0.25x` per minor hub, `+1.0x` for Central Core).
+  - Added 6 tests in `test_economy_fixes.gd` (88 tests total).
 
 ### Changed
 - Scaled HUD panels, typography, `MinimapControl` (`230×230`), `CommandDeck` (`500px`), and modals proportionally for 1080p.

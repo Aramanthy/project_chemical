@@ -21,14 +21,16 @@ var enabled: bool = true
 var power_draw_watts: float = 0.0
 var status: Status = Status.IDLE
 var world_position: Vector3 = Vector3.ZERO
+var paid_cost_joules: float = 0.0
 
 ## Advance this machine by `dt` seconds. Override in subclasses.
 func step(_dt: float, _state: GameState) -> void:
 	pass
 
-## Refund received when dismantling this machine (75% of build cost).
+## Refund received when dismantling this machine (75% of paid or base build cost).
 func get_dismantle_refund() -> float:
-	return MachineCatalog.get_build_cost(def_id) * 0.75
+	var basis_cost: float = paid_cost_joules if paid_cost_joules > 0.0 else MachineCatalog.get_build_cost(def_id)
+	return basis_cost * 0.75
 
 ## Draws power_draw_watts * dt joules. Sets NO_POWER and returns false if unaffordable.
 func _draw_power(dt: float, state: GameState) -> bool:

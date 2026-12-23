@@ -87,3 +87,18 @@ func get_total_items() -> float:
 func clear() -> void:
 	elements.clear()
 	capacity_changed.emit(0.0, max_capacity)
+
+## Dumps up to `amount` (or all if amount < 0) of an element/compound. Returns amount dumped.
+func dump_element(element_id: String, amount: float = -1.0) -> float:
+	var current_val: float = elements.get(element_id, 0.0)
+	if current_val <= EPSILON:
+		return 0.0
+	var to_dump: float = current_val if amount < 0.0 else min(current_val, amount)
+	if to_dump <= 0.0:
+		return 0.0
+	elements[element_id] = current_val - to_dump
+	if elements[element_id] <= EPSILON:
+		elements.erase(element_id)
+	inventory_updated.emit(element_id, elements.get(element_id, 0.0))
+	capacity_changed.emit(get_capacity_usage(), max_capacity)
+	return to_dump

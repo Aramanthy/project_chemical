@@ -237,7 +237,7 @@ func activate_hub(hub_id: String, state: GameState, check_range: bool = false) -
 	var h: Dictionary = hubs[hub_id]
 	var req_energy: float = float(h.get("required_energy", 0.0))
 	var req_elems: Dictionary = h.get("required_elements", {})
-	if not state.energy.consume_energy(req_energy):
+	if not state.energy.consume_energy(req_energy, false):
 		return false
 	for elem_id in req_elems.keys():
 		state.inventory.consume_element(elem_id, float(req_elems[elem_id]))
@@ -255,6 +255,15 @@ func get_total_hub_power_watts() -> float:
 		if bool(h.get("activated", false)):
 			total += float(h.get("passive_power_watts", 0.0))
 	return total
+
+## Global reaction energy yield multiplier granted by activated alien hubs.
+## 0 hubs = 1.0x, each minor hub = +0.25x, Central Planetary Core = +1.0x (max 2.75x).
+func get_hub_yield_multiplier() -> float:
+	var mult: float = 1.0
+	for h in hubs.values():
+		if bool(h.get("activated", false)):
+			mult += 1.0 if bool(h.get("is_core", false)) else 0.25
+	return mult
 
 func step(dt: float, state: GameState) -> void:
 	var watts: float = get_total_hub_power_watts()
