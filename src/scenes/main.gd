@@ -17,8 +17,13 @@ var chamber: ReactionChamber  # Player's handheld reaction chamber
 
 var _hud_refresh_timer: float = 0.0
 var _autosave_timer: float = 0.0
+var _playtime_sec: float = 0.0
 var _is_headless: bool = false
 var _is_orbit_dragging: bool = false
+var _is_lmb_held: bool = false
+var _lmb_mine_timer: float = 0.0
+var _pending_offline_report: Dictionary = {}
+var _has_pending_offline: bool = false
 
 # Preserved @onready references (verified by test_main_scene.gd)
 @onready var energy_label: Label = $HUDLayer/TopBar/HBox/EnergyCol/EnergyLabel
@@ -49,11 +54,18 @@ var _is_orbit_dragging: bool = false
 @onready var radar_toggle_button: Button = $HUDLayer/TopBar/HBox/ActionsRow/RadarToggleButton
 @onready var extra_mine_buttons: VBoxContainer = $HUDLayer/CommandDeck/Tabs/Lab/VBox/ExtraMineButtons
 @onready var extra_recipe_buttons: VBoxContainer = $HUDLayer/CommandDeck/Tabs/Lab/VBox/ExtraRecipeButtons
-@onready var place_buttons: VBoxContainer = $HUDLayer/CommandDeck/Tabs/Automation/VBox/PlaceButtons
+@onready var place_buttons: GridContainer = $HUDLayer/CommandDeck/Tabs/Automation/VBox/PlaceButtons
 @onready var machine_controls: VBoxContainer = $HUDLayer/CommandDeck/Tabs/Automation/VBox/MachineControls
 @onready var prestige_info_label: Label = $HUDLayer/CommandDeck/Tabs/Tech/VBox/PrestigeInfoLabel
 @onready var ascend_button: Button = $HUDLayer/CommandDeck/Tabs/Tech/VBox/AscendButton
 @onready var deposit_directory: RichTextLabel = $HUDLayer/CommandDeck/Tabs/Planet/VBox/DepositDirectory
+@onready var codex_text: RichTextLabel = $HUDLayer/CommandDeck/Tabs/Codex/VBox/CodexText
+@onready var top_bar: PanelContainer = $HUDLayer/TopBar
+@onready var mission_panel: PanelContainer = $HUDLayer/MissionPanel
+@onready var log_panel: PanelContainer = $HUDLayer/LogPanel
+@onready var bottom_center_bar: PanelContainer = $HUDLayer/BottomCenterBar
+@onready var title_overlay: PanelContainer = $HUDLayer/TitleOverlay
+@onready var deploy_button: Button = $HUDLayer/TitleOverlay/VBox/DeployButton
 @onready var offline_modal: PanelContainer = $HUDLayer/OfflineModal
 @onready var offline_modal_label: Label = $HUDLayer/OfflineModal/VBox/OfflineModalLabel
 @onready var awakening_modal: PanelContainer = $HUDLayer/AwakeningModal
@@ -114,9 +126,11 @@ func _ready() -> void:
 		world_viewport_container.gui_input.connect(_on_viewport_gui_input)
 
 	# Auto-load save only in interactive sessions (never during headless unit tests)
+	var loaded_save: bool = false
 	if not _is_headless and FileAccess.file_exists(SaveSystem.DEFAULT_SAVE_PATH):
 		var res: Dictionary = SaveSystem.load_from_file(game_state, sim)
 		if bool(res.get("ok", false)):
+			loaded_save = true
 			game_state.sync_chamber_modifiers(chamber)
 			if world_3d:
 				world_3d.rebuild_from_state()
@@ -124,9 +138,19 @@ func _ready() -> void:
 			var elapsed: float = float(offline.get("elapsed_seconds", 0.0))
 			var gained: float = float(offline.get("energy_gained", 0.0))
 			if elapsed >= 5.0 and gained > 0.0:
-				_show_offline_modal(elapsed, gained)
+				_pending_offline_report = offline
+				_has_pending_offline = true
 
 	_refresh_all_ui()
+
+	# Cinematic Title Overlay in interactive sessions only (headless tests start straight in gameplay)
+	if not _is_headless and title_overlay:
+		if deploy_button:
+			deploy_button.text = "Continue Expedition" if loaded_save else "Deploy to Planet"
+		_set_hud_visible(false)
+		title_overlay.visible = true
+		if world_3d:
+			world_3d.set_cinematic_orbit(true)
 	_log("[color=yellow]Planet Harvester initialized.[/color] Press [b]Tab[/b] for Command Deck, [b]F[/b] to Mine/Ignite.")
 
 func _notification(what: int) -> void:
@@ -134,9 +158,19 @@ func _notification(what: int) -> void:
 		SaveSystem.save_to_file(game_state)
 
 func _process(delta: float) -> void:
+	_playtime_sec += delta
 	chamber.tick(delta, inventory, energy_system)
 	sim.advance(delta)
 	game_state.missions.evaluate(game_state)
+
+	# Continuous mining while holding Left Mouse Button in 3D viewport
+	if _is_lmb_held and world_3d and not world_3d.is_in_build_mode() and not _is_on_title_screen():
+		_lmb_mine_timer += delta
+		if _lmb_mine_timer >= 0.35:
+			_lmb_mine_timer = 0.0
+			world_3d.interact_at_player()
+	else:
+		_lmb_mine_timer = 0.0
 
 	_hud_refresh_timer += delta
 	if _hud_refresh_timer >= HUD_REFRESH_SEC:
@@ -147,24 +181,48 @@ func _process(delta: float) -> void:
 		_update_prestige_ui()
 		_update_deposit_directory()
 		_update_inventory_ui()
+		_update_affordability_tints()
+		if command_deck and command_deck.visible:
+			_update_codex_ui()
 
-	if not _is_headless:
+	if not _is_headless and not _is_on_title_screen():
 		_autosave_timer += delta
 		if _autosave_timer >= AUTOSAVE_INTERVAL_SEC:
 			_autosave_timer = 0.0
 			SaveSystem.save_to_file(game_state)
 
+func _input(event: InputEvent) -> void:
+	if _is_on_title_screen():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var ke := event as InputEventKey
+		if ke.keycode == KEY_TAB:
+			_on_toggle_deck_pressed()
+			var vp := get_viewport()
+			if vp:
+				vp.set_input_as_handled()
+
 func _unhandled_key_input(event: InputEvent) -> void:
+	if _is_on_title_screen():
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var ke := event as InputEventKey
 	match ke.keycode:
-		KEY_TAB:
-			_on_toggle_deck_pressed()
 		KEY_M:
 			_on_toggle_radar_pressed()
 		KEY_R:
 			_on_surge_pressed()
+		KEY_1:
+			_on_quick_craft_pressed("combustion_water")
+		KEY_2:
+			_on_quick_craft_pressed("hydrocarbon_methane")
+		KEY_3:
+			_on_quick_craft_pressed("sulfuric_acid")
+		KEY_4:
+			_on_quick_craft_pressed("thermite_ignition")
+		KEY_5:
+			_on_quick_craft_pressed("hydrogen_fusion")
 		KEY_B:
 			if world_3d and world_3d.is_in_build_mode():
 				world_3d.cancel_build_mode()
@@ -175,10 +233,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_play_sfx("ui_click")
 			elif command_deck and command_deck.visible:
 				command_deck.visible = false
+				_update_minimap_anchor()
 				_play_sfx("ui_click")
 
 func _on_viewport_gui_input(event: InputEvent) -> void:
-	if world_3d == null:
+	if world_3d == null or _is_on_title_screen():
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -188,14 +247,17 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 			world_3d.zoom_camera(-0.9)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			world_3d.zoom_camera(0.9)
-		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			if world_3d.is_in_build_mode():
-				if world_3d.confirm_build_placement() != null:
-					_play_sfx("build_deploy")
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_is_lmb_held = mb.pressed
+			if mb.pressed:
+				_lmb_mine_timer = 0.0
+				if world_3d.is_in_build_mode():
+					if world_3d.confirm_build_placement() != null:
+						_play_sfx("build_deploy")
+					else:
+						_play_sfx("ui_error")
 				else:
-					_play_sfx("ui_error")
-			else:
-				world_3d.interact_at_player()
+					world_3d.interact_at_player()
 	elif event is InputEventMouseMotion and _is_orbit_dragging:
 		var mm := event as InputEventMouseMotion
 		world_3d.rotate_camera_yaw(-mm.relative.x * MOUSE_ORBIT_SENSITIVITY)
@@ -248,7 +310,8 @@ func _create_build_buttons() -> void:
 		if place_buttons:
 			var p_btn := Button.new()
 			p_btn.focus_mode = Control.FOCUS_NONE
-			p_btn.text = "3D Ghost Place: %s" % def["name"]
+			p_btn.text = "Place: %s" % def["name"]
+			p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			p_btn.pressed.connect(_on_place_3d_pressed.bind(def_id))
 			place_buttons.add_child(p_btn)
 			_place_btn_map[def_id] = p_btn
@@ -299,6 +362,7 @@ func _on_place_3d_pressed(def_id: String) -> void:
 		world_3d.enter_build_mode(def_id)
 		if command_deck:
 			command_deck.visible = false
+			_update_minimap_anchor()
 		_play_sfx("ui_click")
 		_update_planet_status_ui()
 
@@ -565,7 +629,55 @@ func _on_auto_repeat_toggled(button_pressed: bool) -> void:
 func _on_toggle_deck_pressed() -> void:
 	if command_deck:
 		command_deck.visible = not command_deck.visible
+		_update_minimap_anchor()
+		if command_deck.visible:
+			_update_codex_ui()
 		_play_sfx("ui_click")
+
+func _update_minimap_anchor() -> void:
+	if not minimap_container or not command_deck:
+		return
+	if command_deck.visible:
+		minimap_container.offset_left = -626.0
+		minimap_container.offset_right = -430.0
+	else:
+		minimap_container.offset_left = -206.0
+		minimap_container.offset_right = -10.0
+
+func _is_on_title_screen() -> bool:
+	return title_overlay != null and title_overlay.visible
+
+func _set_hud_visible(show_hud: bool) -> void:
+	if top_bar: top_bar.visible = show_hud
+	if mission_panel: mission_panel.visible = show_hud
+	if minimap_container: minimap_container.visible = show_hud
+	if log_panel: log_panel.visible = show_hud
+	if bottom_center_bar: bottom_center_bar.visible = show_hud
+	if not show_hud and command_deck:
+		command_deck.visible = false
+		_update_minimap_anchor()
+
+func _on_start_expedition_pressed() -> void:
+	if title_overlay:
+		title_overlay.visible = false
+	_set_hud_visible(true)
+	if world_3d:
+		world_3d.set_cinematic_orbit(false)
+	if synth_audio:
+		synth_audio.start_ambient()
+	_play_sfx("ui_click")
+	if _has_pending_offline:
+		_has_pending_offline = false
+		_show_offline_modal(float(_pending_offline_report.get("elapsed_seconds", 0.0)),
+			float(_pending_offline_report.get("energy_gained", 0.0)))
+
+func _on_new_expedition_pressed() -> void:
+	_on_reset_game_pressed()
+	_has_pending_offline = false
+	_on_start_expedition_pressed()
+
+func _on_quick_craft_pressed(recipe_id: String) -> void:
+	_trigger_recipe(recipe_id)
 
 func _on_toggle_radar_pressed() -> void:
 	if minimap_container:
@@ -734,7 +846,57 @@ func _refresh_all_ui() -> void:
 	_update_mission_ui()
 	_update_prestige_ui()
 	_update_deposit_directory()
+	_update_affordability_tints()
+	_update_codex_ui()
 	_on_surge_changed(game_state.surge_charge, game_state.surge_remaining_sec)
+
+func _update_affordability_tints() -> void:
+	var ready_col := Color(1.0, 1.0, 1.0, 1.0)
+	var dim_col := Color(0.65, 0.7, 0.78, 0.85)
+	for def_id in _build_btn_map.keys():
+		var b: Button = _build_btn_map[def_id]
+		var can_buy: bool = game_state.is_machine_unlocked(def_id) \
+			and energy_system.has_energy(MachineCatalog.get_build_cost(def_id))
+		b.modulate = ready_col if can_buy else dim_col
+	for upgrade_id in _upgrade_btn_map.keys():
+		var u: Button = _upgrade_btn_map[upgrade_id]
+		var can_u: bool = game_state.tech_tree.can_purchase(upgrade_id, energy_system)
+		u.modulate = ready_col if can_u else dim_col
+	for hub_id in _hub_btn_map.keys():
+		var hb: Button = _hub_btn_map[hub_id]
+		var can_h: bool = game_state.planet.can_activate_hub(hub_id, game_state, false)
+		hb.modulate = ready_col if can_h else dim_col
+
+func _update_codex_ui() -> void:
+	if not codex_text:
+		return
+	var lines: Array[String] = []
+	lines.append("[color=gold][b]Expedition Telemetry[/b][/color]")
+	lines.append("• Playtime: %.0f s  •  Machines Deployed: %d" % [_playtime_sec, game_state.machines.size()])
+	lines.append("• Lifetime Run Energy: %s  •  All-Time: %s" % [
+		EnergySystem.format_joules(energy_system.total_lifetime_energy),
+		EnergySystem.format_joules(game_state.prestige.total_all_time_energy + energy_system.total_lifetime_energy)
+	])
+	lines.append("• Peak Output Power: %s  •  Missions: %d/%d" % [
+		EnergySystem.format_watts(energy_system.peak_power_watts),
+		game_state.missions.get_completed_count(),
+		game_state.missions.get_total_count()
+	])
+	lines.append("\n[color=aqua][b]Elements[/b][/color]")
+	for elem_id in ElementData.ELEMENTS.keys():
+		var e: Dictionary = ElementData.ELEMENTS[elem_id]
+		lines.append("• [b]%s (%s)[/b] Z=%d — %s" % [e["name"], e["symbol"], int(e["atomic_number"]), e["description"]])
+	lines.append("\n[color=aqua][b]Compounds[/b][/color]")
+	for comp_id in ElementData.COMPOUNDS.keys():
+		var c: Dictionary = ElementData.COMPOUNDS[comp_id]
+		lines.append("• [b]%s (%s)[/b] — %s" % [c["name"], c["formula"], c["description"]])
+	lines.append("\n[color=yellow][b]Reaction Recipes[/b][/color]")
+	for recipe_id in ElementData.RECIPES.keys():
+		var r: Dictionary = ElementData.RECIPES[recipe_id]
+		lines.append("• [b]%s[/b]: %s (%.1fs, +%s)" % [
+			r["name"], r["description"], float(r["duration_sec"]), EnergySystem.format_joules(float(r["energy_joules"]))
+		])
+	codex_text.text = "\n".join(lines)
 
 func _update_energy_ui() -> void:
 	if energy_label:

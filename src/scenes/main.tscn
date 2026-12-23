@@ -247,9 +247,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -225.0
-offset_top = -98.0
-offset_right = 225.0
+offset_left = -245.0
+offset_top = -132.0
+offset_right = 245.0
 offset_bottom = -10.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -286,6 +286,41 @@ text = "Auto-Repeat"
 layout_mode = 2
 custom_minimum_size = Vector2(0, 14)
 step = 1.0
+
+[node name="QuickCraftRow" type="HBoxContainer" parent="HUDLayer/BottomCenterBar/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 5
+
+[node name="QC1" type="Button" parent="HUDLayer/BottomCenterBar/VBox/QuickCraftRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "[1] H2O"
+
+[node name="QC2" type="Button" parent="HUDLayer/BottomCenterBar/VBox/QuickCraftRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "[2] CH4"
+
+[node name="QC3" type="Button" parent="HUDLayer/BottomCenterBar/VBox/QuickCraftRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "[3] H2SO4"
+
+[node name="QC4" type="Button" parent="HUDLayer/BottomCenterBar/VBox/QuickCraftRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "[4] Thermite"
+
+[node name="QC5" type="Button" parent="HUDLayer/BottomCenterBar/VBox/QuickCraftRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "[5] Fusion"
 
 [node name="CommandDeck" type="PanelContainer" parent="HUDLayer"]
 layout_mode = 1
@@ -403,9 +438,11 @@ text = "Deploy Machines (Quick Build / 3D Ghost)"
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="PlaceButtons" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
+[node name="PlaceButtons" type="GridContainer" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 4
+columns = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 
 [node name="Sep" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
 layout_mode = 2
@@ -517,7 +554,8 @@ text = "WASD / Arrows: Move on planetary surface
 Shift: Jetpack Sprint (+65% speed)
 Right-Click Drag / Q,E: Orbit third-person camera
 Mouse Wheel: Zoom camera in/out
-F / Space / Left-Click: Mine deposit / Ignite hub / Place ghost
+F / Space / Left-Click (Hold): Mine / Ignite / Place ghost
+1–5: Quick-Craft (H2O, CH4, H2SO4, Thermite, Fusion)
 R: Activate Catalytic Surge Overdrive (when 100%)
 B: Cancel 3D Build Ghost mode
 Tab: Toggle Command Deck
@@ -531,6 +569,27 @@ layout_mode = 2
 layout_mode = 2
 focus_mode = 0
 text = "Reset New Game"
+
+[node name="Codex" type="ScrollContainer" parent="HUDLayer/CommandDeck/Tabs"]
+layout_mode = 2
+visible = false
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Codex"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="CodexHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Codex/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+text = "Chemistry Codex & Expedition Telemetry"
+
+[node name="CodexText" type="RichTextLabel" parent="HUDLayer/CommandDeck/Tabs/Codex/VBox"]
+layout_mode = 2
+fit_content = true
+bbcode_enabled = true
+text = "Loading codex..."
 
 [node name="OfflineModal" type="PanelContainer" parent="HUDLayer"]
 layout_mode = 1
@@ -608,6 +667,60 @@ You may now continue scaling to Terawatts or perform Star-Forge Ascension in the
 layout_mode = 2
 focus_mode = 0
 text = "Continue Exploring"
+
+[node name="TitleOverlay" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -135.0
+offset_right = 260.0
+offset_bottom = 135.0
+grow_horizontal = 2
+grow_vertical = 2
+visible = false
+theme_override_styles/panel = SubResource("StyleBoxModal")
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/TitleOverlay"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 14
+
+[node name="TitleText" type="Label" parent="HUDLayer/TitleOverlay/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(0.55, 0.94, 1, 1)
+text = "PROJECT CHEMICAL"
+horizontal_alignment = 1
+
+[node name="SubtitleText" type="Label" parent="HUDLayer/TitleOverlay/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(1, 0.86, 0.25, 1)
+text = "Planet Harvester — Synthesize Elements. Ignite the Core."
+horizontal_alignment = 1
+
+[node name="DeployButton" type="Button" parent="HUDLayer/TitleOverlay/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 42)
+focus_mode = 0
+text = "Deploy to Planet"
+
+[node name="NewExpeditionButton" type="Button" parent="HUDLayer/TitleOverlay/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "New Expedition"
+
+[connection signal="pressed" from="HUDLayer/TitleOverlay/VBox/DeployButton" to="." method="_on_start_expedition_pressed"]
+[connection signal="pressed" from="HUDLayer/TitleOverlay/VBox/NewExpeditionButton" to="." method="_on_new_expedition_pressed"]
+[connection signal="pressed" from="HUDLayer/BottomCenterBar/VBox/QuickCraftRow/QC1" to="." method="_on_quick_craft_pressed" binds= ["combustion_water"]]
+[connection signal="pressed" from="HUDLayer/BottomCenterBar/VBox/QuickCraftRow/QC2" to="." method="_on_quick_craft_pressed" binds= ["hydrocarbon_methane"]]
+[connection signal="pressed" from="HUDLayer/BottomCenterBar/VBox/QuickCraftRow/QC3" to="." method="_on_quick_craft_pressed" binds= ["sulfuric_acid"]]
+[connection signal="pressed" from="HUDLayer/BottomCenterBar/VBox/QuickCraftRow/QC4" to="." method="_on_quick_craft_pressed" binds= ["thermite_ignition"]]
+[connection signal="pressed" from="HUDLayer/BottomCenterBar/VBox/QuickCraftRow/QC5" to="." method="_on_quick_craft_pressed" binds= ["hydrogen_fusion"]]
 
 [connection signal="pressed" from="HUDLayer/TopBar/HBox/SurgeCol/SurgeButton" to="." method="_on_surge_pressed"]
 [connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/DeckToggleButton" to="." method="_on_toggle_deck_pressed"]
