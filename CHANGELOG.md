@@ -71,6 +71,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Milestone 4 — Procedural Sci-Fi Synthesizer Audio Engine:**
   - Added `SynthAudio` (`src/systems/synth_audio.gd`) synthesizing 9 16-bit mono PCM `AudioStreamWAV` clips (`22050 Hz`) in memory (`mine_ping`, `reaction_complete`, `build_deploy`, `upgrade_buy`, `hub_ignite`, `planet_awaken`, `surge_activate`, `ui_click`, `ui_error`) with an 8-voice polyphonic pool, mute toggle, and headless playback guard.
   - Added 2 tests in `test_synth_audio.gd` (76 tests total).
+- **Milestone 5 — Full-Screen 3D HUD, Live Minimap Radar & Tabbed Command Deck:**
+  - Added `MinimapControl` (`src/scenes/minimap.gd`) rendering a 180×180 live planetary radar with deposits, alien hub diamonds, deployed machines, and rotating player arrow.
+  - Redesigned `src/scenes/main.tscn` & `src/scenes/main.gd` as a full-screen 3D experience with translucent dark-glass HUD overlay: Top Bar (Energy, Output/Draw/Net/Peak Power, Catalytic Surge overdrive, quick toggles), Mission & Awakening tracker, bottom-left Activity Log, bottom-center context prompt & handheld chamber strip, and collapsible 5-tab Command Deck (`Lab`, `Automation`, `Tech`, `Planet`, `System`).
+  - Added mouse right-drag orbit, wheel zoom, left-click 3D interact / ghost placement, keyboard shortcuts (`Tab`, `M`, `R`, `B`, `Esc`), `SynthAudio` integration, autosave/auto-load (disabled in headless mode), and Welcome-Back / Awakening modals.
+  - Added per-machine toggle/dismantle (+75% refund) controls, deposit compass radar directory, and Star-Forge Ascension UI.
+  - Expanded `test_main_scene.gd` and added `test_end_to_end.gd` simulating the full progression arc (78 tests total).
 
 ### Changed
 - Inventory capacity now applies only to raw elements; reaction compounds (e.g. `H2O`, `CH4`) are stored uncapped.

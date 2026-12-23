@@ -1,7 +1,57 @@
-[gd_scene load_steps=3 format=3 uid="uid://c8yj7x4n3q5o1"]
+[gd_scene load_steps=8 format=3 uid="uid://c8yj7x4n3q5o1"]
 
 [ext_resource type="Script" path="res://src/scenes/main.gd" id="1_main"]
 [ext_resource type="PackedScene" uid="uid://b6w3dplanet01" path="res://src/scenes/world_3d.tscn" id="2_world3d"]
+[ext_resource type="Script" path="res://src/scenes/minimap.gd" id="3_minimap"]
+[ext_resource type="Script" path="res://src/systems/synth_audio.gd" id="4_audio"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxGlass"]
+bg_color = Color(0.05, 0.08, 0.14, 0.78)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.26, 0.68, 0.88, 0.55)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxModal"]
+bg_color = Color(0.04, 0.07, 0.13, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.8, 0.25, 0.85)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 22.0
+content_margin_top = 18.0
+content_margin_right = 22.0
+content_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxDeck"]
+bg_color = Color(0.04, 0.07, 0.13, 0.86)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.26, 0.72, 0.92, 0.6)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -12,246 +62,569 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="."]
+[node name="SynthAudio" type="Node" parent="."]
+script = ExtResource("4_audio")
+
+[node name="WorldViewportContainer" type="SubViewportContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 20.0
-offset_top = 20.0
-offset_right = -20.0
-offset_bottom = -20.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 12
+mouse_filter = 0
+stretch = true
 
-[node name="Header" type="PanelContainer" parent="VBoxContainer"]
-layout_mode = 2
+[node name="SubViewport" type="SubViewport" parent="WorldViewportContainer"]
+handle_input_locally = false
+size = Vector2i(1280, 720)
+render_target_update_mode = 4
 
-[node name="VBox" type="VBoxContainer" parent="VBoxContainer/Header"]
-layout_mode = 2
-theme_override_constants/separation = 4
+[node name="World3D" parent="WorldViewportContainer/SubViewport" instance=ExtResource("2_world3d")]
 
-[node name="Title" type="Label" parent="VBoxContainer/Header/VBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "PROJECT CHEMICAL: Element & Energy Simulator (Phase 1)"
-horizontal_alignment = 1
+[node name="HUDLayer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="EnergyLabel" type="Label" parent="VBoxContainer/Header/VBox"]
+[node name="TopBar" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = 78.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxGlass")
+
+[node name="HBox" type="HBoxContainer" parent="HUDLayer/TopBar"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.85, 0.2, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_constants/separation = 14
+
+[node name="BrandCol" type="VBoxContainer" parent="HUDLayer/TopBar/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="HUDLayer/TopBar/HBox/BrandCol"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.75, 0.94, 1, 1)
+text = "PROJECT CHEMICAL: Planet Harvester"
+
+[node name="AscensionBadge" type="Label" parent="HUDLayer/TopBar/HBox/BrandCol"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.85, 0.68, 1, 1)
+text = "Ascension #0 • 0 Dark Catalysts"
+
+[node name="EnergyCol" type="VBoxContainer" parent="HUDLayer/TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 1
+
+[node name="EnergyLabel" type="Label" parent="HUDLayer/TopBar/HBox/EnergyCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.25, 1)
+theme_override_font_sizes/font_size = 20
 text = "Stored Energy: 0.0 J"
 horizontal_alignment = 1
 
-[node name="PowerLabel" type="Label" parent="VBoxContainer/Header/VBox"]
+[node name="PowerLabel" type="Label" parent="HUDLayer/TopBar/HBox/EnergyCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.4, 0.9, 1, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.45, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 12
 text = "Output Power: 0.0 W"
 horizontal_alignment = 1
 
-[node name="SaveRow" type="HBoxContainer" parent="VBoxContainer/Header/VBox"]
+[node name="SurgeCol" type="VBoxContainer" parent="HUDLayer/TopBar/HBox"]
 layout_mode = 2
-alignment = 1
-theme_override_constants/separation = 12
+custom_minimum_size = Vector2(160, 0)
+theme_override_constants/separation = 3
 
-[node name="SaveButton" type="Button" parent="VBoxContainer/Header/VBox/SaveRow"]
+[node name="SurgeButton" type="Button" parent="HUDLayer/TopBar/HBox/SurgeCol"]
 layout_mode = 2
-text = "Save Game"
+focus_mode = 0
+text = "[R] SURGE (0%)"
 
-[node name="LoadButton" type="Button" parent="VBoxContainer/Header/VBox/SaveRow"]
+[node name="SurgeBar" type="ProgressBar" parent="HUDLayer/TopBar/HBox/SurgeCol"]
 layout_mode = 2
-text = "Load Game (+Offline)"
+custom_minimum_size = Vector2(0, 12)
+show_percentage = false
 
-[node name="OfflineButton" type="Button" parent="VBoxContainer/Header/VBox/SaveRow"]
+[node name="ActionsRow" type="HBoxContainer" parent="HUDLayer/TopBar/HBox"]
 layout_mode = 2
-text = "Simulate +60s Offline"
+theme_override_constants/separation = 6
 
-[node name="PlanetViewPanel" type="PanelContainer" parent="VBoxContainer"]
+[node name="DeckToggleButton" type="Button" parent="HUDLayer/TopBar/HBox/ActionsRow"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 210)
+focus_mode = 0
+text = "[Tab] Deck"
 
-[node name="VBox" type="VBoxContainer" parent="VBoxContainer/PlanetViewPanel"]
+[node name="RadarToggleButton" type="Button" parent="HUDLayer/TopBar/HBox/ActionsRow"]
 layout_mode = 2
-theme_override_constants/separation = 4
+focus_mode = 0
+text = "[M] Radar"
 
-[node name="PlanetStatusLabel" type="Label" parent="VBoxContainer/PlanetViewPanel/VBox"]
+[node name="AudioToggleButton" type="Button" parent="HUDLayer/TopBar/HBox/ActionsRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.95, 0.75, 1)
-text = "3D Third-Person View — WASD: Move | Q/E: Rotate Cam | F/Space: Mine / Ignite Hub"
-horizontal_alignment = 1
+focus_mode = 0
+text = "SFX: ON"
 
-[node name="SubViewportContainer" type="SubViewportContainer" parent="VBoxContainer/PlanetViewPanel/VBox"]
+[node name="SaveButton" type="Button" parent="HUDLayer/TopBar/HBox/ActionsRow"]
 layout_mode = 2
-size_flags_vertical = 3
-stretch = true
+focus_mode = 0
+text = "Save"
 
-[node name="SubViewport" type="SubViewport" parent="VBoxContainer/PlanetViewPanel/VBox/SubViewportContainer"]
-handle_input_locally = false
-size = Vector2i(1100, 180)
-render_target_update_mode = 4
-
-[node name="World3D" parent="VBoxContainer/PlanetViewPanel/VBox/SubViewportContainer/SubViewport" instance=ExtResource("2_world3d")]
-
-[node name="Body" type="HBoxContainer" parent="VBoxContainer"]
+[node name="LoadButton" type="Button" parent="HUDLayer/TopBar/HBox/ActionsRow"]
 layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 16
+focus_mode = 0
+text = "Load"
 
-[node name="LeftCol" type="VBoxContainer" parent="VBoxContainer/Body"]
+[node name="OfflineButton" type="Button" parent="HUDLayer/TopBar/HBox/ActionsRow"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
+focus_mode = 0
+text = "+60s"
 
-[node name="MiningHeader" type="Label" parent="VBoxContainer/Body/LeftCol"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "1. Planetary Surface Mining"
+[node name="MissionPanel" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+offset_left = 10.0
+offset_top = 88.0
+offset_right = 310.0
+offset_bottom = 192.0
+theme_override_styles/panel = SubResource("StyleBoxGlass")
 
-[node name="MineHButton" type="Button" parent="VBoxContainer/Body/LeftCol"]
+[node name="MissionLabel" type="RichTextLabel" parent="HUDLayer/MissionPanel"]
 layout_mode = 2
-text = "Mine Hydrogen (H) [+2.0]"
-
-[node name="MineOButton" type="Button" parent="VBoxContainer/Body/LeftCol"]
-layout_mode = 2
-text = "Mine Oxygen (O) [+1.0]"
-
-[node name="MineCButton" type="Button" parent="VBoxContainer/Body/LeftCol"]
-layout_mode = 2
-text = "Mine Carbon (C) [+1.0]"
-
-[node name="MineUButton" type="Button" parent="VBoxContainer/Body/LeftCol"]
-layout_mode = 2
-text = "Mine Uranium (U) [+1.0]"
-
-[node name="HSeparator" type="HSeparator" parent="VBoxContainer/Body/LeftCol"]
-layout_mode = 2
-
-[node name="InventoryPanel" type="PanelContainer" parent="VBoxContainer/Body/LeftCol"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="VBox" type="VBoxContainer" parent="VBoxContainer/Body/LeftCol/InventoryPanel"]
-layout_mode = 2
-
-[node name="InvTitle" type="Label" parent="VBoxContainer/Body/LeftCol/InventoryPanel/VBox"]
-layout_mode = 2
-text = "Inventory Elements:"
-
-[node name="InventoryText" type="Label" parent="VBoxContainer/Body/LeftCol/InventoryPanel/VBox"]
-layout_mode = 2
-text = "Inventory empty."
-
-[node name="RightCol" type="VBoxContainer" parent="VBoxContainer/Body"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
-
-[node name="ChamberHeader" type="Label" parent="VBoxContainer/Body/RightCol"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "2. Reaction Chamber & Power Generation"
-
-[node name="ChamberPanel" type="PanelContainer" parent="VBoxContainer/Body/RightCol"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="VBox" type="VBoxContainer" parent="VBoxContainer/Body/RightCol/ChamberPanel"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="StatusLabel" type="Label" parent="VBoxContainer/Body/RightCol/ChamberPanel/VBox"]
-layout_mode = 2
-text = "Status: Idle"
-
-[node name="ProgressBar" type="ProgressBar" parent="VBoxContainer/Body/RightCol/ChamberPanel/VBox"]
-layout_mode = 2
-step = 1.0
-
-[node name="AutoRepeatCheck" type="CheckBox" parent="VBoxContainer/Body/RightCol/ChamberPanel/VBox"]
-layout_mode = 2
-text = "Auto-Repeat Reaction (Continuous Idle Power)"
-
-[node name="WaterBtn" type="Button" parent="VBoxContainer/Body/RightCol/ChamberPanel/VBox"]
-layout_mode = 2
-text = "Synthesize Water: 2H + O -> H2O (+286 kJ)"
-
-[node name="MethaneBtn" type="Button" parent="VBoxContainer/Body/RightCol/ChamberPanel/VBox"]
-layout_mode = 2
-text = "Synthesize Methane: C + 4H -> CH4 (+890 kJ)"
-
-[node name="FissionBtn" type="Button" parent="VBoxContainer/Body/RightCol/ChamberPanel/VBox"]
-layout_mode = 2
-text = "Nuclear Fission: U Fission (+500 MJ)"
-
-[node name="AutoCol" type="VBoxContainer" parent="VBoxContainer/Body"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
-
-[node name="AutoHeader" type="Label" parent="VBoxContainer/Body/AutoCol"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "3. Automation (Deployable Machines)"
-
-[node name="BuildButtons" type="VBoxContainer" parent="VBoxContainer/Body/AutoCol"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="MachinePanel" type="PanelContainer" parent="VBoxContainer/Body/AutoCol"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="MachineList" type="RichTextLabel" parent="VBoxContainer/Body/AutoCol/MachinePanel"]
-layout_mode = 2
+mouse_filter = 2
 bbcode_enabled = true
-text = "No machines deployed."
+text = "Mission Loading..."
 
-[node name="TechCol" type="VBoxContainer" parent="VBoxContainer/Body"]
+[node name="MinimapContainer" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -206.0
+offset_top = 88.0
+offset_right = -10.0
+offset_bottom = 286.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxGlass")
+
+[node name="Minimap" type="Control" parent="HUDLayer/MinimapContainer"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
+custom_minimum_size = Vector2(180, 180)
+mouse_filter = 2
+script = ExtResource("3_minimap")
 
-[node name="TechHeader" type="Label" parent="VBoxContainer/Body/TechCol"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "4. Tech Tree & Upgrades"
+[node name="LogPanel" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -135.0
+offset_right = 410.0
+offset_bottom = -10.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxGlass")
 
-[node name="UpgradeButtons" type="VBoxContainer" parent="VBoxContainer/Body/TechCol"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="HubSeparator" type="HSeparator" parent="VBoxContainer/Body/TechCol"]
-layout_mode = 2
-
-[node name="HubHeader" type="Label" parent="VBoxContainer/Body/TechCol"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "5. Dormant Alien Power Hubs"
-
-[node name="HubButtons" type="VBoxContainer" parent="VBoxContainer/Body/TechCol"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Footer" type="PanelContainer" parent="VBoxContainer"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 110)
-
-[node name="LogBox" type="RichTextLabel" parent="VBoxContainer/Footer"]
+[node name="LogBox" type="RichTextLabel" parent="HUDLayer/LogPanel"]
 layout_mode = 2
 bbcode_enabled = true
 scroll_following = true
 
-[connection signal="pressed" from="VBoxContainer/Body/LeftCol/MineHButton" to="." method="_on_mine_hydrogen_pressed"]
-[connection signal="pressed" from="VBoxContainer/Body/LeftCol/MineOButton" to="." method="_on_mine_oxygen_pressed"]
-[connection signal="pressed" from="VBoxContainer/Body/LeftCol/MineCButton" to="." method="_on_mine_carbon_pressed"]
-[connection signal="pressed" from="VBoxContainer/Body/LeftCol/MineUButton" to="." method="_on_mine_uranium_pressed"]
-[connection signal="toggled" from="VBoxContainer/Body/RightCol/ChamberPanel/VBox/AutoRepeatCheck" to="." method="_on_auto_repeat_toggled"]
-[connection signal="pressed" from="VBoxContainer/Body/RightCol/ChamberPanel/VBox/WaterBtn" to="." method="_on_start_water_reaction_pressed"]
-[connection signal="pressed" from="VBoxContainer/Body/RightCol/ChamberPanel/VBox/MethaneBtn" to="." method="_on_start_methane_reaction_pressed"]
-[connection signal="pressed" from="VBoxContainer/Body/RightCol/ChamberPanel/VBox/FissionBtn" to="." method="_on_start_fission_reaction_pressed"]
-[connection signal="pressed" from="VBoxContainer/Header/VBox/SaveRow/SaveButton" to="." method="_on_save_pressed"]
-[connection signal="pressed" from="VBoxContainer/Header/VBox/SaveRow/LoadButton" to="." method="_on_load_pressed"]
-[connection signal="pressed" from="VBoxContainer/Header/VBox/SaveRow/OfflineButton" to="." method="_on_simulate_offline_pressed"]
+[node name="BottomCenterBar" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -225.0
+offset_top = -98.0
+offset_right = 225.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxGlass")
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/BottomCenterBar"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PlanetStatusLabel" type="Label" parent="HUDLayer/BottomCenterBar/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.96, 0.78, 1)
+theme_override_font_sizes/font_size = 12
+text = "Landing Basin (0.0, 0.0) | WASD Move • F Interact • Tab Deck"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ChamberStrip" type="HBoxContainer" parent="HUDLayer/BottomCenterBar/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="HUDLayer/BottomCenterBar/VBox/ChamberStrip"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "Status: Idle"
+
+[node name="AutoRepeatCheck" type="CheckBox" parent="HUDLayer/BottomCenterBar/VBox/ChamberStrip"]
+layout_mode = 2
+focus_mode = 0
+text = "Auto-Repeat"
+
+[node name="ProgressBar" type="ProgressBar" parent="HUDLayer/BottomCenterBar/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 14)
+step = 1.0
+
+[node name="CommandDeck" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = 88.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 2
+visible = false
+theme_override_styles/panel = SubResource("StyleBoxDeck")
+
+[node name="Tabs" type="TabContainer" parent="HUDLayer/CommandDeck"]
+layout_mode = 2
+current_tab = 0
+
+[node name="Lab" type="ScrollContainer" parent="HUDLayer/CommandDeck/Tabs"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Lab"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="MiningHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+text = "Manual Element Extraction"
+
+[node name="MineHButton" type="Button" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Mine Hydrogen (H) [+2.0]"
+
+[node name="MineOButton" type="Button" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Mine Oxygen (O) [+1.0]"
+
+[node name="MineCButton" type="Button" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Mine Carbon (C) [+1.0]"
+
+[node name="MineUButton" type="Button" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Mine Uranium (U) [+1.0]"
+
+[node name="ExtraMineButtons" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Sep1" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+
+[node name="InvHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+text = "Storage & Element Flow (/s)"
+
+[node name="InventoryText" type="Label" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+text = "Inventory empty."
+autowrap_mode = 2
+
+[node name="Sep2" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+
+[node name="RxHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.35, 1)
+text = "Handheld Reaction Chamber"
+
+[node name="WaterBtn" type="Button" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Synthesize Water: 2H + O -> H2O (+286 kJ)"
+
+[node name="MethaneBtn" type="Button" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Synthesize Methane: C + 4H -> CH4 (+890 kJ)"
+
+[node name="FissionBtn" type="Button" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Nuclear Fission: U Fission (+500 MJ)"
+
+[node name="ExtraRecipeButtons" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Automation" type="ScrollContainer" parent="HUDLayer/CommandDeck/Tabs"]
+layout_mode = 2
+visible = false
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Automation"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="BuildHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+text = "Deploy Machines (Quick Build / 3D Ghost)"
+
+[node name="BuildButtons" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PlaceButtons" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Sep" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
+layout_mode = 2
+
+[node name="DeployedHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.35, 1)
+text = "Deployed Facilities"
+
+[node name="MachineList" type="RichTextLabel" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
+layout_mode = 2
+fit_content = true
+bbcode_enabled = true
+text = "No machines deployed."
+
+[node name="MachineControls" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Tech" type="ScrollContainer" parent="HUDLayer/CommandDeck/Tabs"]
+layout_mode = 2
+visible = false
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Tech"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="TechHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Tech/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+text = "Tech Tree & Upgrades"
+
+[node name="UpgradeButtons" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Tech/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PrestigeSep" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/Tech/VBox"]
+layout_mode = 2
+
+[node name="PrestigeHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Tech/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.65, 1, 1)
+text = "Star-Forge Ascension (Prestige)"
+
+[node name="PrestigeInfoLabel" type="Label" parent="HUDLayer/CommandDeck/Tabs/Tech/VBox"]
+layout_mode = 2
+text = "Ascend at 1.00 GJ lifetime energy or after awakening the Planetary Core."
+autowrap_mode = 2
+
+[node name="AscendButton" type="Button" parent="HUDLayer/CommandDeck/Tabs/Tech/VBox"]
+layout_mode = 2
+focus_mode = 0
+disabled = true
+text = "Ascend Planet (Locked)"
+
+[node name="Planet" type="ScrollContainer" parent="HUDLayer/CommandDeck/Tabs"]
+layout_mode = 2
+visible = false
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Planet"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="HubHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Planet/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.35, 1)
+text = "Dormant Alien Power Hubs"
+
+[node name="HubButtons" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Planet/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="DepSep" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/Planet/VBox"]
+layout_mode = 2
+
+[node name="DepHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Planet/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+text = "Planetary Deposit Radar Directory"
+
+[node name="DepositDirectory" type="RichTextLabel" parent="HUDLayer/CommandDeck/Tabs/Planet/VBox"]
+layout_mode = 2
+fit_content = true
+bbcode_enabled = true
+
+[node name="System" type="ScrollContainer" parent="HUDLayer/CommandDeck/Tabs"]
+layout_mode = 2
+visible = false
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/System"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ControlsHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/System/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+text = "Controls & Shortcuts"
+
+[node name="ControlsText" type="Label" parent="HUDLayer/CommandDeck/Tabs/System/VBox"]
+layout_mode = 2
+autowrap_mode = 2
+text = "WASD / Arrows: Move on planetary surface
+Shift: Jetpack Sprint (+65% speed)
+Right-Click Drag / Q,E: Orbit third-person camera
+Mouse Wheel: Zoom camera in/out
+F / Space / Left-Click: Mine deposit / Ignite hub / Place ghost
+R: Activate Catalytic Surge Overdrive (when 100%)
+B: Cancel 3D Build Ghost mode
+Tab: Toggle Command Deck
+M: Toggle Minimap Radar
+Esc: Cancel Build Ghost or Close Deck"
+
+[node name="SysSep" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/System/VBox"]
+layout_mode = 2
+
+[node name="ResetButton" type="Button" parent="HUDLayer/CommandDeck/Tabs/System/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Reset New Game"
+
+[node name="OfflineModal" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -210.0
+offset_top = -95.0
+offset_right = 210.0
+offset_bottom = 95.0
+grow_horizontal = 2
+grow_vertical = 2
+visible = false
+theme_override_styles/panel = SubResource("StyleBoxModal")
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/OfflineModal"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="HUDLayer/OfflineModal/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.45, 0.95, 1, 1)
+text = "Welcome Back, Chemist!"
+horizontal_alignment = 1
+
+[node name="OfflineModalLabel" type="Label" parent="HUDLayer/OfflineModal/VBox"]
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+text = "Your planet kept producing while you were away."
+
+[node name="DismissOfflineBtn" type="Button" parent="HUDLayer/OfflineModal/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Resume Operations"
+
+[node name="AwakeningModal" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -230.0
+offset_top = -110.0
+offset_right = 230.0
+offset_bottom = 110.0
+grow_horizontal = 2
+grow_vertical = 2
+visible = false
+theme_override_styles/panel = SubResource("StyleBoxModal")
+
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/AwakeningModal"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="HUDLayer/AwakeningModal/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(1, 0.86, 0.25, 1)
+text = "PLANET AWAKENED!"
+horizontal_alignment = 1
+
+[node name="Desc" type="Label" parent="HUDLayer/AwakeningModal/VBox"]
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+text = "The Central Planetary Core is online (+100 MW passive)!
+You may now continue scaling to Terawatts or perform Star-Forge Ascension in the Tech tab."
+
+[node name="DismissAwakenBtn" type="Button" parent="HUDLayer/AwakeningModal/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Continue Exploring"
+
+[connection signal="pressed" from="HUDLayer/TopBar/HBox/SurgeCol/SurgeButton" to="." method="_on_surge_pressed"]
+[connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/DeckToggleButton" to="." method="_on_toggle_deck_pressed"]
+[connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/RadarToggleButton" to="." method="_on_toggle_radar_pressed"]
+[connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/AudioToggleButton" to="." method="_on_toggle_audio_pressed"]
+[connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/SaveButton" to="." method="_on_save_pressed"]
+[connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/LoadButton" to="." method="_on_load_pressed"]
+[connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/OfflineButton" to="." method="_on_simulate_offline_pressed"]
+[connection signal="toggled" from="HUDLayer/BottomCenterBar/VBox/ChamberStrip/AutoRepeatCheck" to="." method="_on_auto_repeat_toggled"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/MineHButton" to="." method="_on_mine_hydrogen_pressed"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/MineOButton" to="." method="_on_mine_oxygen_pressed"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/MineCButton" to="." method="_on_mine_carbon_pressed"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/MineUButton" to="." method="_on_mine_uranium_pressed"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/WaterBtn" to="." method="_on_start_water_reaction_pressed"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/MethaneBtn" to="." method="_on_start_methane_reaction_pressed"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/FissionBtn" to="." method="_on_start_fission_reaction_pressed"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Tech/VBox/AscendButton" to="." method="_on_ascend_pressed"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/System/VBox/ResetButton" to="." method="_on_reset_game_pressed"]
+[connection signal="pressed" from="HUDLayer/OfflineModal/VBox/DismissOfflineBtn" to="." method="_on_dismiss_offline_modal"]
+[connection signal="pressed" from="HUDLayer/AwakeningModal/VBox/DismissAwakenBtn" to="." method="_on_dismiss_awakening_modal"]
