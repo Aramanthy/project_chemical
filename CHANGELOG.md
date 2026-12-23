@@ -56,6 +56,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added spatial deposit synergy (`DEPOSIT_SYNERGY_RANGE = 6.5`), 2 Tier 2 deposits (`dep_s_volcano`, `dep_fe_ridge`), `hub_gamma` Acid-Thermal Spire, and biome classification in `PlanetGrid`.
   - Added Catalytic Surge overdrive (`GameState`), `movement_thrusters` and `surge_capacitor` upgrades (`TechTree`), machine toggle/dismantle (75% refund), and live element flow telemetry (`get_element_rates`).
   - Added 7 unit tests in `test_deep_chemistry.gd` (65 tests total).
+- **Milestone 2 — Guided Missions, Star-Forge Prestige & Save v2:**
+  - Added `MissionSystem` (`src/systems/mission_system.gd`) with 10 sequential milestone missions guiding progression from first harvest through planetary awakening with one-time energy rewards.
+  - Added `PrestigeSystem` (`src/systems/prestige_system.gd`) for Star-Forge Ascension, awarding permanent Dark Catalysts (`+50%` energy yield & `+20%` extraction rate per catalyst) and resetting run state cleanly.
+  - Upgraded `SaveSystem` to v2 (backward compatible with v1) persisting missions, prestige, surge charge/timer, peak power, and extractor synergy links.
+  - Note: `MissionSystem.evaluate()` is invoked by the game controller (`main.gd`) rather than inside `SimulationLoop.step_dt()` to keep physics-step energy accounting strictly deterministic.
+  - Added 4 unit tests in `test_missions_prestige.gd` (69 tests total).
 
 ### Changed
 - Inventory capacity now applies only to raw elements; reaction compounds (e.g. `H2O`, `CH4`) are stored uncapped.
