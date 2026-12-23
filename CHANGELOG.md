@@ -29,6 +29,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.6.0] - 2026-12-23
+
+### Added
+- Curated 3.7 MB CC0 3D asset library under `assets/models/` (with original `License.txt` files) combining **Quaternius**, **KayKit** (`Space Base Bits`, `Resource Bits`), and **Kenney** (`Space`, `Factory`, `Station`, `Nature`, `Mini Characters`).
+- Switchable `AssetCatalog` (`src/systems/asset_catalog.gd`) supporting `"mixed"` (default), `"kenney"`, and `"procedural"` themes via `PC_ASSET_THEME`, with automatic XZ-centering, Y-grounding, `max_footprint` clamping, and procedural fallback.
+- Real red panda anatomical proportions on the animated Quaternius astronaut (`Astronaut_RaeTheRedPanda.gltf`) via persistent skeleton bone pose scales (`target_height = 1.52`, `y_offset = -0.02`).
+- Articulated 7-segment fluffy ringed red panda tail (`RedPandaTail`) mounted to the player avatar with traveling sinusoidal wag waves across Idle, Walk, and Sprint states.
+- Split-surface deposit crystal shader (`AssetCatalog.apply_crystal_material`) keeping basalt rock dark while giving crystal veins crisp element-colored emissive glow.
+- `src/tests/test_asset_themes.gd` (3 tests covering theme loading, runtime switching/fallback, red panda bone scales, and 7-segment tail animation; 95 tests total).
+
+### Changed
+- Default `"mixed"` theme combines KayKit industrial extractors/reactors/hubs & props, Quaternius animated Red Panda Chemist & Geodesic Dome core, Kenney split-surface glowing crystal deposits, and Kenney dark angular basalt spires (`rock_tallA`/`B`/`D`) unified with the terrain shader.
+
+### Deprecated
+- None
+
+### Removed
+- None
+
+### Fixed
+- None
+
+### Security
+- None
+
+---
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

@@ -83,6 +83,18 @@ var sky_spectacle_root: Node3D
 var _surge_aura_ring: MeshInstance3D
 var cinematic_orbit: bool = false
 
+# Switchable 3D asset theme ("mixed", "kenney", or "procedural")
+var asset_theme: String = AssetCatalog.get_active_theme()
+var _player_model_root: Node3D
+var _player_anim_player: AnimationPlayer
+var _player_skeleton: Skeleton3D
+var _tail_root: Node3D
+var _tail_segments: Array[Node3D] = []
+var _player_anim_idle: String = ""
+var _player_anim_walk: String = ""
+var _player_anim_run: String = ""
+var _player_last_anim: String = ""
+
 var _anim_time: float = 0.0
 var _walk_phase: float = 0.0
 var _is_moving_this_frame: bool = false
@@ -164,6 +176,14 @@ func rebuild_from_state() -> void:
 	_sync_player_transform()
 	_update_tank_visuals()
 	_update_atmosphere()
+
+## Switches the active 3D asset theme and cleanly rebuilds world visuals.
+func set_asset_theme(theme_id: String) -> void:
+	asset_theme = theme_id
+	_build_rocks()
+	_build_player_visual()
+	if game_state != null:
+		rebuild_from_state()
 
 func _process(delta: float) -> void:
 	_anim_time += delta
@@ -570,27 +590,41 @@ func _rebuild_terrain_colors() -> void:
 	terrain_mesh_inst.mesh = mesh
 
 func _build_rocks() -> void:
-	rocks_root = Node3D.new()
-	rocks_root.name = "BasaltRocks"
-	add_child(rocks_root)
+	if rocks_root == null:
+		rocks_root = Node3D.new()
+		rocks_root.name = "BasaltRocks"
+		add_child(rocks_root)
+	else:
+		_clear_children(rocks_root)
+
 	var rock_mat := StandardMaterial3D.new()
 	rock_mat.albedo_color = Color(0.22, 0.24, 0.29)
 	rock_mat.roughness = 0.94
 
+	var rock_slots := ["rock_a", "rock_b", "rock_c"]
+	var idx: int = 0
 	for rock_spec in TerrainMath.get_rock_positions():
 		var rp: Vector3 = rock_spec["pos"]
 		var h: float = float(rock_spec["height"])
-		var spire := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = float(rock_spec["top_radius"])
-		cyl.bottom_radius = float(rock_spec["radius"])
-		cyl.height = h
-		cyl.radial_segments = 6
-		spire.mesh = cyl
-		spire.position = Vector3(rp.x, rp.y + h * 0.42, rp.z)
-		spire.rotation = rock_spec["rot"]
-		spire.material_override = rock_mat
-		rocks_root.add_child(spire)
+		var slot: String = rock_slots[idx % rock_slots.size()]
+		idx += 1
+		var asset_rock: Node3D = AssetCatalog.instantiate_slot(asset_theme, slot, clamp(h * 0.85, 1.4, 5.2))
+		if asset_rock != null:
+			asset_rock.position = Vector3(rp.x, rp.y - 0.12, rp.z)
+			asset_rock.rotation = Vector3(0.0, float((rock_spec["rot"] as Vector3).y), 0.0)
+			rocks_root.add_child(asset_rock)
+		else:
+			var spire := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = float(rock_spec["top_radius"])
+			cyl.bottom_radius = float(rock_spec["radius"])
+			cyl.height = h
+			cyl.radial_segments = 6
+			spire.mesh = cyl
+			spire.position = Vector3(rp.x, rp.y + h * 0.42, rp.z)
+			spire.rotation = rock_spec["rot"]
+			spire.material_override = rock_mat
+			rocks_root.add_child(spire)
 
 func _is_near_pad(x: float, z: float, min_dist: float) -> bool:
 	if Vector2(x, z).length() < min_dist + 2.0:
@@ -614,152 +648,7 @@ func _build_player_and_camera() -> void:
 	player_Visual.name = "PlayerVisual"
 	player_root.add_child(player_Visual)
 
-	var suit_mat := StandardMaterial3D.new()
-	suit_mat.albedo_color = Color(0.92, 0.94, 0.98)
-	suit_mat.roughness = 0.42
-
-	var dark_mat := StandardMaterial3D.new()
-	dark_mat.albedo_color = Color(0.16, 0.19, 0.25)
-	dark_mat.roughness = 0.6
-
-	# Torso
-	var torso := MeshInstance3D.new()
-	var t_box := BoxMesh.new()
-	t_box.size = Vector3(0.68, 0.72, 0.42)
-	torso.mesh = t_box
-	torso.position = Vector3(0.0, 1.02, 0.0)
-	torso.material_override = suit_mat
-	player_Visual.add_child(torso)
-
-	# Helmet
-	var helmet := MeshInstance3D.new()
-	var h_sph := SphereMesh.new()
-	h_sph.radius = 0.32
-	h_sph.height = 0.64
-	helmet.mesh = h_sph
-	helmet.position = Vector3(0.0, 1.62, 0.0)
-	helmet.material_override = suit_mat
-	player_Visual.add_child(helmet)
-
-	# Dark wrap-around helmet band & neck collar (detail from third-person rear view)
-	var collar := MeshInstance3D.new()
-	var col_cyl := CylinderMesh.new()
-	col_cyl.top_radius = 0.34
-	col_cyl.bottom_radius = 0.35
-	col_cyl.height = 0.1
-	collar.mesh = col_cyl
-	collar.position = Vector3(0.0, 1.4, 0.0)
-	collar.material_override = dark_mat
-	player_Visual.add_child(collar)
-
-	var rear_band := MeshInstance3D.new()
-	var rb_box := BoxMesh.new()
-	rb_box.size = Vector3(0.56, 0.12, 0.22)
-	rear_band.mesh = rb_box
-	rear_band.position = Vector3(0.0, 1.62, 0.22)
-	rear_band.material_override = dark_mat
-	player_Visual.add_child(rear_band)
-
-	# Glowing visor facing -Z
-	var visor := MeshInstance3D.new()
-	var v_box := BoxMesh.new()
-	v_box.size = Vector3(0.46, 0.22, 0.24)
-	visor.mesh = v_box
-	visor.position = Vector3(0.0, 1.62, -0.24)
-	var visor_mat := StandardMaterial3D.new()
-	visor_mat.albedo_color = Color(0.2, 0.92, 1.0)
-	visor_mat.emission_enabled = true
-	visor_mat.emission = Color(0.2, 0.92, 1.0) * 1.1
-	visor.material_override = visor_mat
-	player_Visual.add_child(visor)
-
-	# Twin backpack chemical tanks
-	_tank_left_mat = StandardMaterial3D.new()
-	_tank_left_mat.albedo_color = Color(0.2, 0.85, 1.0)
-	_tank_left_mat.emission_enabled = true
-	_tank_left_mat.emission = Color(0.2, 0.85, 1.0) * 0.2
-	_tank_right_mat = _tank_left_mat.duplicate()
-
-	for side in [-1.0, 1.0]:
-		var tank := MeshInstance3D.new()
-		var tc := CylinderMesh.new()
-		tc.top_radius = 0.13
-		tc.bottom_radius = 0.13
-		tc.height = 0.56
-		tank.mesh = tc
-		tank.position = Vector3(side * 0.18, 1.06, 0.3)
-		tank.material_override = _tank_left_mat if side < 0.0 else _tank_right_mat
-		player_Visual.add_child(tank)
-
-	# Jetpack sprint thruster cone
-	_thruster_cone = MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.18
-	cone.bottom_radius = 0.02
-	cone.height = 0.65
-	_thruster_cone.mesh = cone
-	_thruster_cone.position = Vector3(0.0, 0.55, 0.32)
-	var th_mat := StandardMaterial3D.new()
-	th_mat.albedo_color = Color(0.3, 0.9, 1.0)
-	th_mat.emission_enabled = true
-	th_mat.emission = Color(0.3, 0.9, 1.0) * 2.2
-	th_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	th_mat.albedo_color.a = 0.8
-	_thruster_cone.material_override = th_mat
-	_thruster_cone.visible = false
-	player_Visual.add_child(_thruster_cone)
-
-	# Articulated limbs + metallic shoulder pauldrons & dark boots
-	_left_leg = _make_limb(Vector3(0.22, 0.66, 0.24), Vector3(-0.18, 0.33, 0.0), dark_mat)
-	_right_leg = _make_limb(Vector3(0.22, 0.66, 0.24), Vector3(0.18, 0.33, 0.0), dark_mat)
-	_left_arm = _make_limb(Vector3(0.18, 0.58, 0.18), Vector3(-0.46, 1.02, 0.0), suit_mat)
-	_right_arm = _make_limb(Vector3(0.18, 0.58, 0.18), Vector3(0.46, 1.02, 0.0), suit_mat)
-	player_Visual.add_child(_left_leg)
-	player_Visual.add_child(_right_leg)
-	player_Visual.add_child(_left_arm)
-	player_Visual.add_child(_right_arm)
-
-	for side in [-1.0, 1.0]:
-		var pauldron := MeshInstance3D.new()
-		var pb := BoxMesh.new()
-		pb.size = Vector3(0.26, 0.16, 0.3)
-		pauldron.mesh = pb
-		pauldron.position = Vector3(side * 0.44, 1.32, 0.0)
-		pauldron.material_override = dark_mat
-		player_Visual.add_child(pauldron)
-
-		var boot := MeshInstance3D.new()
-		var bb := BoxMesh.new()
-		bb.size = Vector3(0.25, 0.16, 0.34)
-		boot.mesh = bb
-		boot.position = Vector3(0.0, -0.26, -0.05)
-		boot.material_override = dark_mat
-		if side < 0.0:
-			_left_leg.add_child(boot)
-		else:
-			_right_leg.add_child(boot)
-
-	# Sci-fi handheld mining extractor rifle on right arm
-	var rifle := MeshInstance3D.new()
-	var rf_box := BoxMesh.new()
-	rf_box.size = Vector3(0.12, 0.16, 0.62)
-	rifle.mesh = rf_box
-	rifle.position = Vector3(0.04, -0.1, -0.28)
-	rifle.material_override = dark_mat
-	_right_arm.add_child(rifle)
-
-	var muzzle_tip := MeshInstance3D.new()
-	var mt_sph := SphereMesh.new()
-	mt_sph.radius = 0.065
-	mt_sph.height = 0.13
-	muzzle_tip.mesh = mt_sph
-	muzzle_tip.position = Vector3(0.0, 0.0, -0.34)
-	muzzle_tip.material_override = visor_mat
-	rifle.add_child(muzzle_tip)
-
-	_gun_muzzle = Marker3D.new()
-	_gun_muzzle.position = Vector3(0.0, 0.0, -0.36)
-	rifle.add_child(_gun_muzzle)
+	_build_player_visual()
 
 	# Catalytic Surge golden energy aura ring (visible only while Surge is active)
 	_surge_aura_ring = MeshInstance3D.new()
@@ -789,6 +678,256 @@ func _build_player_and_camera() -> void:
 	camera_3d.current = true
 	camera_pivot.add_child(camera_3d)
 	_apply_camera_offset()
+
+func _build_player_visual() -> void:
+	if player_Visual == null:
+		return
+	_clear_children(player_Visual)
+	_left_leg = null
+	_right_leg = null
+	_left_arm = null
+	_right_arm = null
+	_tank_left_mat = null
+	_tank_right_mat = null
+	_thruster_cone = null
+	_gun_muzzle = null
+	_player_model_root = null
+	_player_anim_player = null
+	_player_skeleton = null
+	_tail_root = null
+	_tail_segments.clear()
+	_player_anim_idle = ""
+	_player_anim_walk = ""
+	_player_anim_run = ""
+	_player_last_anim = ""
+
+	# Jetpack sprint thruster cone shared by both asset and procedural avatars
+	_thruster_cone = MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.18
+	cone.bottom_radius = 0.02
+	cone.height = 0.65
+	_thruster_cone.mesh = cone
+	_thruster_cone.position = Vector3(0.0, 0.68, 0.34)
+	var th_mat := StandardMaterial3D.new()
+	th_mat.albedo_color = Color(0.3, 0.9, 1.0, 0.8)
+	th_mat.emission_enabled = true
+	th_mat.emission = Color(0.3, 0.9, 1.0) * 2.2
+	th_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_thruster_cone.material_override = th_mat
+	_thruster_cone.visible = false
+	player_Visual.add_child(_thruster_cone)
+
+	# Try curated 3D asset model first
+	var asset_avatar: Node3D = AssetCatalog.instantiate_slot(asset_theme, "player")
+	if asset_avatar != null:
+		_player_model_root = asset_avatar
+		player_Visual.add_child(asset_avatar)
+		var avatar_h: float = AssetCatalog.get_slot_top_y(asset_avatar, 1.85)
+		var is_panda: bool = asset_avatar.has_meta("is_red_panda")
+		_gun_muzzle = Marker3D.new()
+		_gun_muzzle.position = Vector3(0.28, 0.72, -0.45) if is_panda else Vector3(0.35, min(1.05, avatar_h * 0.58), -0.58)
+		player_Visual.add_child(_gun_muzzle)
+		if is_panda:
+			_thruster_cone.position = Vector3(0.0, 0.56, 0.28)
+			_thruster_cone.scale = Vector3.ONE * 0.72
+			_player_skeleton = AssetCatalog.apply_red_panda_proportions(asset_avatar)
+			_build_red_panda_tail()
+
+		_player_anim_player = AssetCatalog.find_animation_player(asset_avatar)
+		if _player_anim_player != null:
+			var clips: PackedStringArray = _player_anim_player.get_animation_list()
+			_player_anim_idle = _pick_anim(clips, ["Idle_Gun", "Idle", "idle"])
+			_player_anim_walk = _pick_anim(clips, ["Walk_Gun", "Walk", "walk"])
+			_player_anim_run = _pick_anim(clips, ["Run_Gun", "Run", "sprint", "walk"])
+			if _player_anim_idle != "":
+				_player_anim_player.play(_player_anim_idle)
+				_player_last_anim = _player_anim_idle
+		return
+
+	# Procedural fallback avatar
+	var suit_mat := StandardMaterial3D.new()
+	suit_mat.albedo_color = Color(0.92, 0.94, 0.98)
+	suit_mat.roughness = 0.42
+
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color(0.16, 0.19, 0.25)
+	dark_mat.roughness = 0.6
+
+	var torso := MeshInstance3D.new()
+	var t_box := BoxMesh.new()
+	t_box.size = Vector3(0.68, 0.72, 0.42)
+	torso.mesh = t_box
+	torso.position = Vector3(0.0, 1.02, 0.0)
+	torso.material_override = suit_mat
+	player_Visual.add_child(torso)
+
+	var helmet := MeshInstance3D.new()
+	var h_sph := SphereMesh.new()
+	h_sph.radius = 0.32
+	h_sph.height = 0.64
+	helmet.mesh = h_sph
+	helmet.position = Vector3(0.0, 1.62, 0.0)
+	helmet.material_override = suit_mat
+	player_Visual.add_child(helmet)
+
+	var collar := MeshInstance3D.new()
+	var col_cyl := CylinderMesh.new()
+	col_cyl.top_radius = 0.34
+	col_cyl.bottom_radius = 0.35
+	col_cyl.height = 0.1
+	collar.mesh = col_cyl
+	collar.position = Vector3(0.0, 1.4, 0.0)
+	collar.material_override = dark_mat
+	player_Visual.add_child(collar)
+
+	var rear_band := MeshInstance3D.new()
+	var rb_box := BoxMesh.new()
+	rb_box.size = Vector3(0.56, 0.12, 0.22)
+	rear_band.mesh = rb_box
+	rear_band.position = Vector3(0.0, 1.62, 0.22)
+	rear_band.material_override = dark_mat
+	player_Visual.add_child(rear_band)
+
+	var visor := MeshInstance3D.new()
+	var v_box := BoxMesh.new()
+	v_box.size = Vector3(0.46, 0.22, 0.24)
+	visor.mesh = v_box
+	visor.position = Vector3(0.0, 1.62, -0.24)
+	var visor_mat := StandardMaterial3D.new()
+	visor_mat.albedo_color = Color(0.2, 0.92, 1.0)
+	visor_mat.emission_enabled = true
+	visor_mat.emission = Color(0.2, 0.92, 1.0) * 1.1
+	visor.material_override = visor_mat
+	player_Visual.add_child(visor)
+
+	_tank_left_mat = StandardMaterial3D.new()
+	_tank_left_mat.albedo_color = Color(0.2, 0.85, 1.0)
+	_tank_left_mat.emission_enabled = true
+	_tank_left_mat.emission = Color(0.2, 0.85, 1.0) * 0.2
+	_tank_right_mat = _tank_left_mat.duplicate()
+
+	for side in [-1.0, 1.0]:
+		var tank := MeshInstance3D.new()
+		var tc := CylinderMesh.new()
+		tc.top_radius = 0.13
+		tc.bottom_radius = 0.13
+		tc.height = 0.56
+		tank.mesh = tc
+		tank.position = Vector3(side * 0.18, 1.06, 0.3)
+		tank.material_override = _tank_left_mat if side < 0.0 else _tank_right_mat
+		player_Visual.add_child(tank)
+
+	_left_leg = _make_limb(Vector3(0.22, 0.66, 0.24), Vector3(-0.18, 0.33, 0.0), dark_mat)
+	_right_leg = _make_limb(Vector3(0.22, 0.66, 0.24), Vector3(0.18, 0.33, 0.0), dark_mat)
+	_left_arm = _make_limb(Vector3(0.18, 0.58, 0.18), Vector3(-0.46, 1.02, 0.0), suit_mat)
+	_right_arm = _make_limb(Vector3(0.18, 0.58, 0.18), Vector3(0.46, 1.02, 0.0), suit_mat)
+	player_Visual.add_child(_left_leg)
+	player_Visual.add_child(_right_leg)
+	player_Visual.add_child(_left_arm)
+	player_Visual.add_child(_right_arm)
+
+	for side in [-1.0, 1.0]:
+		var pauldron := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.26, 0.16, 0.3)
+		pauldron.mesh = pb
+		pauldron.position = Vector3(side * 0.44, 1.32, 0.0)
+		pauldron.material_override = dark_mat
+		player_Visual.add_child(pauldron)
+
+		var boot := MeshInstance3D.new()
+		var bb := BoxMesh.new()
+		bb.size = Vector3(0.25, 0.16, 0.34)
+		boot.mesh = bb
+		boot.position = Vector3(0.0, -0.26, -0.05)
+		boot.material_override = dark_mat
+		if side < 0.0:
+			_left_leg.add_child(boot)
+		else:
+			_right_leg.add_child(boot)
+
+	var rifle := MeshInstance3D.new()
+	var rf_box := BoxMesh.new()
+	rf_box.size = Vector3(0.12, 0.16, 0.62)
+	rifle.mesh = rf_box
+	rifle.position = Vector3(0.04, -0.1, -0.28)
+	rifle.material_override = dark_mat
+	_right_arm.add_child(rifle)
+
+	var muzzle_tip := MeshInstance3D.new()
+	var mt_sph := SphereMesh.new()
+	mt_sph.radius = 0.065
+	mt_sph.height = 0.13
+	muzzle_tip.mesh = mt_sph
+	muzzle_tip.position = Vector3(0.0, 0.0, -0.34)
+	muzzle_tip.material_override = visor_mat
+	rifle.add_child(muzzle_tip)
+
+	_gun_muzzle = Marker3D.new()
+	_gun_muzzle.position = Vector3(0.0, 0.0, -0.36)
+	rifle.add_child(_gun_muzzle)
+
+static func _pick_anim(clips: PackedStringArray, candidates: Array) -> String:
+	for cand in candidates:
+		for c in clips:
+			if str(c).to_lower() == str(cand).to_lower():
+				return str(c)
+	return ""
+
+func _build_red_panda_tail() -> void:
+	if player_Visual == null:
+		return
+	_tail_root = Node3D.new()
+	_tail_root.name = "RedPandaTail"
+	_tail_root.position = Vector3(0.0, 0.38, 0.14)
+	player_Visual.add_child(_tail_root)
+
+	var rust_mat := StandardMaterial3D.new()
+	rust_mat.albedo_color = Color(0.76, 0.33, 0.14)
+	rust_mat.roughness = 0.92
+
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color(0.22, 0.12, 0.08)
+	dark_mat.roughness = 0.94
+
+	var specs := [
+		{ "r": 0.095, "zs": 1.25, "step": 0.10, "pitch": -4.0,  "dark": false },
+		{ "r": 0.125, "zs": 1.25, "step": 0.12, "pitch": 4.0,   "dark": true },
+		{ "r": 0.150, "zs": 1.25, "step": 0.13, "pitch": 10.0,  "dark": false },
+		{ "r": 0.158, "zs": 1.25, "step": 0.13, "pitch": 8.0,   "dark": true },
+		{ "r": 0.142, "zs": 1.25, "step": 0.12, "pitch": 8.0,   "dark": false },
+		{ "r": 0.118, "zs": 1.25, "step": 0.11, "pitch": 5.0,   "dark": true },
+		{ "r": 0.088, "zs": 1.35, "step": 0.10, "pitch": 3.0,   "dark": true },
+	]
+
+	var parent_node: Node3D = _tail_root
+	for i in specs.size():
+		var sp: Dictionary = specs[i]
+		var seg := Node3D.new()
+		seg.name = "TailSeg_%d" % i
+		var step_z: float = float(sp["step"])
+		seg.position = Vector3(0.0, 0.0, step_z if i > 0 else 0.0)
+		var base_pitch: float = deg_to_rad(float(sp["pitch"]))
+		seg.rotation.x = base_pitch
+		seg.set_meta("base_pitch", base_pitch)
+		parent_node.add_child(seg)
+
+		var puff := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		var r: float = float(sp["r"])
+		sph.radius = r
+		sph.height = r * 2.0
+		sph.radial_segments = 10
+		sph.rings = 6
+		puff.mesh = sph
+		puff.scale = Vector3(1.0, 0.94, float(sp["zs"]))
+		puff.position = Vector3(0.0, 0.0, step_z * 0.45)
+		puff.material_override = dark_mat if bool(sp["dark"]) else rust_mat
+		seg.add_child(puff)
+
+		_tail_segments.append(seg)
+		parent_node = seg
 
 func _make_limb(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var inst := MeshInstance3D.new()
@@ -1031,48 +1170,63 @@ func _spawn_deposit_node(dep: Dictionary) -> void:
 	root.position = Vector3(dp.x, TerrainMath.get_height(dp.x, dp.z), dp.z)
 
 	var col: Color = _element_color(str(dep["element"]))
+	var top_y: float = 2.6
 
-	# Rock pedestal base
-	var rock := MeshInstance3D.new()
-	var r_cyl := CylinderMesh.new()
-	r_cyl.top_radius = 1.15
-	r_cyl.bottom_radius = 1.55
-	r_cyl.height = 0.45
-	r_cyl.radial_segments = 7
-	rock.mesh = r_cyl
-	rock.position = Vector3(0.0, 0.2, 0.0)
-	var rock_mat := StandardMaterial3D.new()
-	rock_mat.albedo_color = Color(0.2, 0.22, 0.27)
-	rock_mat.roughness = 0.92
-	rock.material_override = rock_mat
-	root.add_child(rock)
+	var asset_crystal: Node3D = AssetCatalog.instantiate_slot(asset_theme, "deposit_crystal", -1.0, col)
+	var base_tint: Color = col if asset_theme == "kenney" else Color(0, 0, 0, 0)
+	var asset_base: Node3D = AssetCatalog.instantiate_slot(asset_theme, "deposit_base", -1.0, base_tint)
+	if asset_crystal != null:
+		root.add_child(asset_crystal)
+		if asset_base != null:
+			asset_base.position = Vector3(-1.02, 0.0, 0.68)
+			root.add_child(asset_base)
+		var prop: Node3D = AssetCatalog.instantiate_slot(asset_theme, "deposit_prop")
+		if prop != null:
+			prop.position = Vector3(1.18, 0.0, 0.68)
+			root.add_child(prop)
+		top_y = AssetCatalog.get_slot_top_y(asset_crystal, 2.0)
+	else:
+		# Rock pedestal base fallback
+		var rock := MeshInstance3D.new()
+		var r_cyl := CylinderMesh.new()
+		r_cyl.top_radius = 1.15
+		r_cyl.bottom_radius = 1.55
+		r_cyl.height = 0.45
+		r_cyl.radial_segments = 7
+		rock.mesh = r_cyl
+		rock.position = Vector3(0.0, 0.2, 0.0)
+		var rock_mat := StandardMaterial3D.new()
+		rock_mat.albedo_color = Color(0.2, 0.22, 0.27)
+		rock_mat.roughness = 0.92
+		rock.material_override = rock_mat
+		root.add_child(rock)
 
-	# Clustered glowing crystal shards
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.emission_enabled = true
-	mat.emission = col * 0.75
-	mat.roughness = 0.2
-	mat.metallic = 0.15
+		# Clustered glowing crystal shards
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.emission_enabled = true
+		mat.emission = col * 0.75
+		mat.roughness = 0.2
+		mat.metallic = 0.15
 
-	var shard_offsets := [
-		{ "pos": Vector3(0.0, 1.25, 0.0), "rot": Vector3(0.05, 0.2, 0.06), "h": 2.4, "b": 0.42 },
-		{ "pos": Vector3(-0.55, 0.85, 0.3), "rot": Vector3(0.28, 0.8, 0.35), "h": 1.65, "b": 0.28 },
-		{ "pos": Vector3(0.5, 0.9, -0.25), "rot": Vector3(-0.22, 1.4, -0.3), "h": 1.8, "b": 0.3 },
-		{ "pos": Vector3(0.18, 0.72, 0.55), "rot": Vector3(0.32, 2.2, -0.15), "h": 1.35, "b": 0.24 }
-	]
-	for so in shard_offsets:
-		var shard := MeshInstance3D.new()
-		var sc := CylinderMesh.new()
-		sc.top_radius = 0.05
-		sc.bottom_radius = float(so["b"])
-		sc.height = float(so["h"])
-		sc.radial_segments = 5
-		shard.mesh = sc
-		shard.position = so["pos"]
-		shard.rotation = so["rot"]
-		shard.material_override = mat
-		root.add_child(shard)
+		var shard_offsets := [
+			{ "pos": Vector3(0.0, 1.25, 0.0), "rot": Vector3(0.05, 0.2, 0.06), "h": 2.4, "b": 0.42 },
+			{ "pos": Vector3(-0.55, 0.85, 0.3), "rot": Vector3(0.28, 0.8, 0.35), "h": 1.65, "b": 0.28 },
+			{ "pos": Vector3(0.5, 0.9, -0.25), "rot": Vector3(-0.22, 1.4, -0.3), "h": 1.8, "b": 0.3 },
+			{ "pos": Vector3(0.18, 0.72, 0.55), "rot": Vector3(0.32, 2.2, -0.15), "h": 1.35, "b": 0.24 }
+		]
+		for so in shard_offsets:
+			var shard := MeshInstance3D.new()
+			var sc := CylinderMesh.new()
+			sc.top_radius = 0.05
+			sc.bottom_radius = float(so["b"])
+			sc.height = float(so["h"])
+			sc.radial_segments = 5
+			shard.mesh = sc
+			shard.position = so["pos"]
+			shard.rotation = so["rot"]
+			shard.material_override = mat
+			root.add_child(shard)
 
 	# Rising ambient element vapor particles (additive glowing energy motes)
 	var vapor := CPUParticles3D.new()
@@ -1114,7 +1268,7 @@ func _spawn_deposit_node(dep: Dictionary) -> void:
 
 	var lbl := Label3D.new()
 	lbl.text = "%s [%s x%.1f]" % [dep["name"], dep["element"], float(dep["richness"])]
-	lbl.position = Vector3(0.0, 3.05, 0.0)
+	lbl.position = Vector3(0.0, top_y + 0.55, 0.0)
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.pixel_size = 0.0036
 	lbl.font_size = 40
@@ -1133,22 +1287,29 @@ func _spawn_hub_node(hub: Dictionary) -> void:
 	var hp: Vector3 = hub["position"]
 	root.position = Vector3(hp.x, TerrainMath.get_height(hp.x, hp.z), hp.z)
 
-	# Stepped obsidian monolith base
-	var base := MeshInstance3D.new()
-	base.name = "PylonMesh"
-	var b_box := BoxMesh.new()
-	b_box.size = Vector3(3.4, 1.4, 3.4) if is_core else Vector3(2.2, 1.0, 2.2)
-	base.mesh = b_box
-	base.position = Vector3(0.0, b_box.size.y * 0.5, 0.0)
-	root.add_child(base)
+	var core_base_y: float = 0.0
+	var asset_hub: Node3D = AssetCatalog.instantiate_slot(asset_theme, "hub_core" if is_core else "hub_minor")
+	if asset_hub != null:
+		root.add_child(asset_hub)
+		core_base_y = AssetCatalog.get_slot_top_y(asset_hub, 4.2) + (1.6 if is_core else 1.35)
+	else:
+		# Stepped obsidian monolith base fallback
+		var base := MeshInstance3D.new()
+		base.name = "PylonMesh"
+		var b_box := BoxMesh.new()
+		b_box.size = Vector3(3.4, 1.4, 3.4) if is_core else Vector3(2.2, 1.0, 2.2)
+		base.mesh = b_box
+		base.position = Vector3(0.0, b_box.size.y * 0.5, 0.0)
+		root.add_child(base)
 
-	var mid := MeshInstance3D.new()
-	mid.name = "MidPylon"
-	var m_box := BoxMesh.new()
-	m_box.size = Vector3(2.1, 3.2, 2.1) if is_core else Vector3(1.3, 2.2, 1.3)
-	mid.mesh = m_box
-	mid.position = Vector3(0.0, b_box.size.y + m_box.size.y * 0.5, 0.0)
-	root.add_child(mid)
+		var mid := MeshInstance3D.new()
+		mid.name = "MidPylon"
+		var m_box := BoxMesh.new()
+		m_box.size = Vector3(2.1, 3.2, 2.1) if is_core else Vector3(1.3, 2.2, 1.3)
+		mid.mesh = m_box
+		mid.position = Vector3(0.0, b_box.size.y + m_box.size.y * 0.5, 0.0)
+		root.add_child(mid)
+		core_base_y = (b_box.size.y + m_box.size.y) + 1.65
 
 	# Floating rotating octahedron crystal core
 	var core := MeshInstance3D.new()
@@ -1159,7 +1320,7 @@ func _spawn_hub_node(hub: Dictionary) -> void:
 	c_sph.radius = 1.15 if is_core else 0.72
 	c_sph.height = 2.3 if is_core else 1.45
 	core.mesh = c_sph
-	core.position = Vector3(0.0, (b_box.size.y + m_box.size.y) + 1.65, 0.0)
+	core.position = Vector3(0.0, core_base_y, 0.0)
 	root.add_child(core)
 	_hub_cores[hub_id] = core
 	_hub_core_base_y[hub_id] = core.position.y
@@ -1207,8 +1368,8 @@ func _refresh_hub_visual(hub_id: String) -> void:
 	var hub: Dictionary = game_state.planet.hubs[hub_id]
 	var active: bool = bool(hub.get("activated", false))
 	var is_core: bool = bool(hub.get("is_core", false))
-	var pylon: MeshInstance3D = root.get_node("PylonMesh") as MeshInstance3D
-	var mid: MeshInstance3D = root.get_node("MidPylon") as MeshInstance3D
+	var pylon: MeshInstance3D = root.get_node_or_null("PylonMesh") as MeshInstance3D
+	var mid: MeshInstance3D = root.get_node_or_null("MidPylon") as MeshInstance3D
 	var core: MeshInstance3D = _hub_cores[hub_id]
 	var halo: MeshInstance3D = _hub_halos[hub_id]
 	var beacon: MeshInstance3D = _hub_beacons[hub_id]
@@ -1217,8 +1378,10 @@ func _refresh_hub_visual(hub_id: String) -> void:
 	var stone_mat := StandardMaterial3D.new()
 	stone_mat.albedo_color = Color(0.24, 0.26, 0.34) if active else Color(0.18, 0.19, 0.24)
 	stone_mat.roughness = 0.65
-	pylon.material_override = stone_mat
-	mid.material_override = stone_mat
+	if pylon != null:
+		pylon.material_override = stone_mat
+	if mid != null:
+		mid.material_override = stone_mat
 
 	var glow_mat := StandardMaterial3D.new()
 	if active:
@@ -1263,28 +1426,17 @@ func _spawn_machine_node(machine: Machine) -> void:
 	root.position = Vector3(machine.world_position.x, my, machine.world_position.z)
 
 	var parts: Dictionary = {}
-
-	# Shared base pad
-	var base := MeshInstance3D.new()
-	var b_cyl := CylinderMesh.new()
-	b_cyl.top_radius = 0.72
-	b_cyl.bottom_radius = 0.85
-	b_cyl.height = 0.26
-	b_cyl.radial_segments = 8
-	base.mesh = b_cyl
-	base.position = Vector3(0.0, 0.13, 0.0)
-	var base_mat := StandardMaterial3D.new()
-	base_mat.albedo_color = Color(0.24, 0.27, 0.34)
-	base_mat.metallic = 0.45
-	base.material_override = base_mat
-	root.add_child(base)
+	var def: Dictionary = MachineCatalog.get_def(machine.def_id)
+	var tier_num: int = clamp(int(def.get("tier", 0)) + 1, 1, 4)
+	var slot_name: String = ("extractor_t%d" if machine is AutoExtractor else "reactor_t%d") % tier_num
+	var asset_machine: Node3D = AssetCatalog.instantiate_slot(asset_theme, slot_name)
+	var top_y: float = 1.9
 
 	var beacon := MeshInstance3D.new()
 	var b_sph := SphereMesh.new()
 	b_sph.radius = 0.14
 	b_sph.height = 0.28
 	beacon.mesh = b_sph
-	beacon.position = Vector3(0.0, 1.85, 0.0)
 	var beacon_mat := StandardMaterial3D.new()
 	beacon_mat.albedo_color = Color(0.3, 1.0, 0.4)
 	beacon_mat.emission_enabled = true
@@ -1293,105 +1445,165 @@ func _spawn_machine_node(machine: Machine) -> void:
 	root.add_child(beacon)
 	parts["beacon_mat"] = beacon_mat
 
-	if machine is AutoExtractor:
-		var ext := machine as AutoExtractor
-		var elem_col: Color = ElementData.get_substance_color(ext.element_id)
+	if asset_machine != null:
+		root.add_child(asset_machine)
+		top_y = AssetCatalog.get_slot_top_y(asset_machine, 2.1)
+		beacon.position = Vector3(0.0, top_y + 0.32, 0.0)
 
-		# Tripod struts
-		for i in 3:
-			var ang: float = float(i) * TAU / 3.0
-			var strut := MeshInstance3D.new()
-			var sb := BoxMesh.new()
-			sb.size = Vector3(0.14, 1.4, 0.14)
-			strut.mesh = sb
-			strut.position = Vector3(cos(ang) * 0.42, 0.78, sin(ang) * 0.42)
-			strut.rotation = Vector3(sin(ang) * 0.22, 0.0, -cos(ang) * 0.22)
-			strut.material_override = base_mat
-			root.add_child(strut)
+		# Accent ring so element identity & running/surge state remain crisp on 3D assets
+		if machine is AutoExtractor:
+			var ext := machine as AutoExtractor
+			var elem_col: Color = ElementData.get_substance_color(ext.element_id)
+			var e_ring := MeshInstance3D.new()
+			var et := TorusMesh.new()
+			et.inner_radius = 0.85
+			et.outer_radius = 0.96
+			e_ring.mesh = et
+			e_ring.position = Vector3(0.0, 0.08, 0.0)
+			var e_mat := StandardMaterial3D.new()
+			e_mat.albedo_color = elem_col
+			e_mat.emission_enabled = true
+			e_mat.emission = elem_col * 1.15
+			e_ring.material_override = e_mat
+			root.add_child(e_ring)
+			if ext.linked_deposit_id != "" and game_state != null:
+				_attach_synergy_tether(root, ext, elem_col)
+		else:
+			# Floating pulsing reactor halo above 3D reactor building
+			var r_core := MeshInstance3D.new()
+			var r_sph := SphereMesh.new()
+			r_sph.radius = 0.28
+			r_sph.height = 0.56
+			r_core.mesh = r_sph
+			r_core.position = Vector3(0.0, top_y + 0.85, 0.0)
+			var c_mat := StandardMaterial3D.new()
+			c_mat.albedo_color = Color(1.0, 0.58, 0.18)
+			c_mat.emission_enabled = true
+			c_mat.emission = Color(1.0, 0.58, 0.18) * 1.35
+			r_core.material_override = c_mat
+			root.add_child(r_core)
+			parts["core_mat"] = c_mat
+			beacon.position = Vector3(0.0, top_y + 1.35, 0.0)
+			top_y += 1.05
 
-		# Rotating drill shaft
-		var drill := MeshInstance3D.new()
-		var dc := CylinderMesh.new()
-		dc.top_radius = 0.26
-		dc.bottom_radius = 0.06
-		dc.height = 1.35
-		dc.radial_segments = 6
-		drill.mesh = dc
-		drill.position = Vector3(0.0, 0.85, 0.0)
-		var d_mat := StandardMaterial3D.new()
-		d_mat.albedo_color = elem_col
-		d_mat.emission_enabled = true
-		d_mat.emission = elem_col * 0.55
-		drill.material_override = d_mat
-		root.add_child(drill)
-		parts["drill"] = drill
-
-		# Synergy tether beam to linked deposit
-		if ext.linked_deposit_id != "" and game_state != null:
-			for dep in game_state.planet.deposits:
-				if str(dep["id"]) == ext.linked_deposit_id:
-					var dp: Vector3 = dep["position"]
-					var tether := MeshInstance3D.new()
-					var tc := CylinderMesh.new()
-					tc.top_radius = 0.05
-					tc.bottom_radius = 0.05
-					tc.height = 1.0
-					tether.mesh = tc
-					var t_mat := StandardMaterial3D.new()
-					t_mat.albedo_color = elem_col.lightened(0.25)
-					t_mat.emission_enabled = true
-					t_mat.emission = elem_col * 1.5
-					tether.material_override = t_mat
-					root.add_child(tether)
-					var local_target: Vector3 = Vector3(dp.x, TerrainMath.get_height(dp.x, dp.z) + 1.0, dp.z) - root.position
-					_position_beam_between(tether, Vector3(0.0, 0.9, 0.0), local_target, 0.05)
-					break
+			var r_ring_mat := StandardMaterial3D.new()
+			r_ring_mat.albedo_color = Color(0.82, 0.9, 1.0)
+			r_ring_mat.metallic = 0.78
+			r_ring_mat.roughness = 0.22
+			var ring_a := MeshInstance3D.new()
+			var ta := TorusMesh.new()
+			ta.inner_radius = 0.44
+			ta.outer_radius = 0.52
+			ring_a.mesh = ta
+			ring_a.position = r_core.position
+			ring_a.material_override = r_ring_mat
+			root.add_child(ring_a)
+			var ring_b := MeshInstance3D.new()
+			var tb := TorusMesh.new()
+			tb.inner_radius = 0.55
+			tb.outer_radius = 0.62
+			ring_b.mesh = tb
+			ring_b.position = r_core.position
+			ring_b.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			ring_b.material_override = r_ring_mat
+			root.add_child(ring_b)
+			parts["ring_a"] = ring_a
+			parts["ring_b"] = ring_b
 	else:
-		# ReactorMachine: pulsing core + two orthogonal rotating containment rings
-		var core := MeshInstance3D.new()
-		var sph := SphereMesh.new()
-		sph.radius = 0.45
-		sph.height = 0.9
-		core.mesh = sph
-		core.position = Vector3(0.0, 1.0, 0.0)
-		var c_mat := StandardMaterial3D.new()
-		c_mat.albedo_color = Color(1.0, 0.58, 0.18)
-		c_mat.emission_enabled = true
-		c_mat.emission = Color(1.0, 0.58, 0.18) * 1.25
-		core.material_override = c_mat
-		root.add_child(core)
-		parts["core_mat"] = c_mat
+		# Procedural machine fallback
+		var base := MeshInstance3D.new()
+		var b_cyl := CylinderMesh.new()
+		b_cyl.top_radius = 0.72
+		b_cyl.bottom_radius = 0.85
+		b_cyl.height = 0.26
+		b_cyl.radial_segments = 8
+		base.mesh = b_cyl
+		base.position = Vector3(0.0, 0.13, 0.0)
+		var base_mat := StandardMaterial3D.new()
+		base_mat.albedo_color = Color(0.24, 0.27, 0.34)
+		base_mat.metallic = 0.45
+		base.material_override = base_mat
+		root.add_child(base)
+		beacon.position = Vector3(0.0, 1.85, 0.0)
 
-		var ring_mat := StandardMaterial3D.new()
-		ring_mat.albedo_color = Color(0.75, 0.84, 0.95)
-		ring_mat.metallic = 0.75
-		ring_mat.roughness = 0.25
+		if machine is AutoExtractor:
+			var ext := machine as AutoExtractor
+			var elem_col: Color = ElementData.get_substance_color(ext.element_id)
 
-		var ring_a := MeshInstance3D.new()
-		var ta := TorusMesh.new()
-		ta.inner_radius = 0.6
-		ta.outer_radius = 0.7
-		ring_a.mesh = ta
-		ring_a.position = Vector3(0.0, 1.0, 0.0)
-		ring_a.material_override = ring_mat
-		root.add_child(ring_a)
+			for i in 3:
+				var ang: float = float(i) * TAU / 3.0
+				var strut := MeshInstance3D.new()
+				var sb := BoxMesh.new()
+				sb.size = Vector3(0.14, 1.4, 0.14)
+				strut.mesh = sb
+				strut.position = Vector3(cos(ang) * 0.42, 0.78, sin(ang) * 0.42)
+				strut.rotation = Vector3(sin(ang) * 0.22, 0.0, -cos(ang) * 0.22)
+				strut.material_override = base_mat
+				root.add_child(strut)
 
-		var ring_b := MeshInstance3D.new()
-		var tb := TorusMesh.new()
-		tb.inner_radius = 0.72
-		tb.outer_radius = 0.8
-		ring_b.mesh = tb
-		ring_b.position = Vector3(0.0, 1.0, 0.0)
-		ring_b.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		ring_b.material_override = ring_mat
-		root.add_child(ring_b)
+			var drill := MeshInstance3D.new()
+			var dc := CylinderMesh.new()
+			dc.top_radius = 0.26
+			dc.bottom_radius = 0.06
+			dc.height = 1.35
+			dc.radial_segments = 6
+			drill.mesh = dc
+			drill.position = Vector3(0.0, 0.85, 0.0)
+			var d_mat := StandardMaterial3D.new()
+			d_mat.albedo_color = elem_col
+			d_mat.emission_enabled = true
+			d_mat.emission = elem_col * 0.55
+			drill.material_override = d_mat
+			root.add_child(drill)
+			parts["drill"] = drill
 
-		parts["ring_a"] = ring_a
-		parts["ring_b"] = ring_b
+			if ext.linked_deposit_id != "" and game_state != null:
+				_attach_synergy_tether(root, ext, elem_col)
+		else:
+			var core := MeshInstance3D.new()
+			var sph := SphereMesh.new()
+			sph.radius = 0.45
+			sph.height = 0.9
+			core.mesh = sph
+			core.position = Vector3(0.0, 1.0, 0.0)
+			var c_mat := StandardMaterial3D.new()
+			c_mat.albedo_color = Color(1.0, 0.58, 0.18)
+			c_mat.emission_enabled = true
+			c_mat.emission = Color(1.0, 0.58, 0.18) * 1.25
+			core.material_override = c_mat
+			root.add_child(core)
+			parts["core_mat"] = c_mat
+
+			var ring_mat := StandardMaterial3D.new()
+			ring_mat.albedo_color = Color(0.75, 0.84, 0.95)
+			ring_mat.metallic = 0.75
+			ring_mat.roughness = 0.25
+
+			var ring_a := MeshInstance3D.new()
+			var ta := TorusMesh.new()
+			ta.inner_radius = 0.6
+			ta.outer_radius = 0.7
+			ring_a.mesh = ta
+			ring_a.position = Vector3(0.0, 1.0, 0.0)
+			ring_a.material_override = ring_mat
+			root.add_child(ring_a)
+
+			var ring_b := MeshInstance3D.new()
+			var tb := TorusMesh.new()
+			tb.inner_radius = 0.72
+			tb.outer_radius = 0.8
+			ring_b.mesh = tb
+			ring_b.position = Vector3(0.0, 1.0, 0.0)
+			ring_b.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			ring_b.material_override = ring_mat
+			root.add_child(ring_b)
+
+			parts["ring_a"] = ring_a
+			parts["ring_b"] = ring_b
 
 	var lbl := Label3D.new()
 	lbl.text = "#%d %s" % [machine.id, machine.display_name]
-	lbl.position = Vector3(0.0, 2.25, 0.0)
+	lbl.position = Vector3(0.0, top_y + 0.68, 0.0)
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.pixel_size = 0.0036
 	lbl.font_size = 32
@@ -1407,6 +1619,26 @@ func _spawn_machine_node(machine: Machine) -> void:
 		var cb := _on_reactor_popup_completed.bind(machine.id)
 		if not rm.chamber.reaction_completed.is_connected(cb):
 			rm.chamber.reaction_completed.connect(cb)
+
+func _attach_synergy_tether(root: Node3D, ext: AutoExtractor, elem_col: Color) -> void:
+	for dep in game_state.planet.deposits:
+		if str(dep["id"]) == ext.linked_deposit_id:
+			var dp: Vector3 = dep["position"]
+			var tether := MeshInstance3D.new()
+			var tc := CylinderMesh.new()
+			tc.top_radius = 0.05
+			tc.bottom_radius = 0.05
+			tc.height = 1.0
+			tether.mesh = tc
+			var t_mat := StandardMaterial3D.new()
+			t_mat.albedo_color = elem_col.lightened(0.25)
+			t_mat.emission_enabled = true
+			t_mat.emission = elem_col * 1.5
+			tether.material_override = t_mat
+			root.add_child(tether)
+			var local_target: Vector3 = Vector3(dp.x, TerrainMath.get_height(dp.x, dp.z) + 1.0, dp.z) - root.position
+			_position_beam_between(tether, Vector3(0.0, 0.9, 0.0), local_target, 0.05)
+			break
 
 func _on_reactor_popup_completed(_recipe_id: String, energy_generated: float, machine_id: int) -> void:
 	if _reactor_popup_cooldowns.has(machine_id) or not _machine_nodes.has(machine_id):
@@ -1494,7 +1726,46 @@ func _build_sky_spectacle() -> void:
 # --- ANIMATION & ATMOSPHERE ---
 
 func _animate_avatar(delta: float) -> void:
-	if _is_moving_this_frame:
+	if _player_anim_player != null:
+		var desired: String = _player_anim_idle
+		if _is_moving_this_frame:
+			desired = _player_anim_run if _is_sprinting else _player_anim_walk
+		if desired != "" and desired != _player_last_anim:
+			_player_anim_player.play(desired, 0.15)
+			_player_last_anim = desired
+	if _player_skeleton != null and _player_model_root != null:
+		AssetCatalog.apply_red_panda_proportions(_player_model_root)
+	if not _tail_segments.is_empty():
+		var freq: float = 2.3
+		var amp: float = 0.075
+		var pitch_bob: float = 0.03
+		var base_tuck: float = 0.0
+		if _is_moving_this_frame:
+			if _is_sprinting:
+				freq = 13.0
+				amp = 0.09
+				pitch_bob = 0.04
+				base_tuck = -0.12
+			else:
+				freq = 7.5
+				amp = 0.13
+				pitch_bob = 0.06
+		for i in _tail_segments.size():
+			var seg: Node3D = _tail_segments[i]
+			var bp: float = float(seg.get_meta("base_pitch", 0.0))
+			if i == 0:
+				bp += base_tuck
+			seg.rotation.y = sin(_anim_time * freq - float(i) * 0.5) * amp
+			seg.rotation.x = bp + cos(_anim_time * freq * 0.5 - float(i) * 0.4) * pitch_bob
+	if _player_anim_player == null and _player_model_root != null:
+		if _is_moving_this_frame:
+			_walk_phase += delta * (13.0 if _is_sprinting else 8.5)
+			_player_model_root.position.y = absf(sin(_walk_phase)) * (0.12 if _is_sprinting else 0.07)
+			_player_model_root.rotation.z = sin(_walk_phase) * 0.05
+		else:
+			_player_model_root.position.y = lerp(_player_model_root.position.y, 0.0, min(1.0, delta * 10.0))
+			_player_model_root.rotation.z = lerp(_player_model_root.rotation.z, 0.0, min(1.0, delta * 10.0))
+	elif _is_moving_this_frame:
 		_walk_phase += delta * (13.0 if _is_sprinting else 8.5)
 		var swing: float = sin(_walk_phase) * (0.55 if _is_sprinting else 0.38)
 		if _left_leg: _left_leg.rotation.x = swing
