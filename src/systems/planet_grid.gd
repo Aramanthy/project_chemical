@@ -141,6 +141,70 @@ func set_player_position(pos: Vector3) -> void:
 func move_player(delta_pos: Vector3) -> void:
 	set_player_position(player_position + delta_pos)
 
+## Moves the player while sliding smoothly around deposits, hubs, machines, and rocks.
+func move_player_collided(delta_pos: Vector3, machines: Array[Machine] = []) -> void:
+	var target: Vector3 = resolve_walk_position(player_position + delta_pos, machines)
+	set_player_position(target)
+
+## Resolves circular XZ obstacle collisions (deposits, hubs, machines, basalt rocks) in 2 passes.
+func resolve_walk_position(pos: Vector3, machines: Array[Machine] = []) -> Vector3:
+	var p := Vector2(
+		clamp(pos.x, -WORLD_HALF_EXTENT, WORLD_HALF_EXTENT),
+		clamp(pos.z, -WORLD_HALF_EXTENT, WORLD_HALF_EXTENT)
+	)
+	var rocks: Array[Dictionary] = TerrainMath.get_rock_positions()
+	for _pass in 2:
+		for d in deposits:
+			var dp: Vector3 = d["position"]
+			p = _push_out_circle(p, Vector2(dp.x, dp.z), 1.85)
+		for hub_id in hubs.keys():
+			var h: Dictionary = hubs[hub_id]
+			var hp: Vector3 = h["position"]
+			var hr: float = 3.1 if bool(h.get("is_core", false)) else 2.4
+			p = _push_out_circle(p, Vector2(hp.x, hp.z), hr)
+		for m in machines:
+			var mp: Vector3 = m.world_position
+			p = _push_out_circle(p, Vector2(mp.x, mp.z), 1.25)
+		for r in rocks:
+			var rp: Vector3 = r["pos"]
+			p = _push_out_circle(p, Vector2(rp.x, rp.z), float(r["radius"]) + 0.45)
+	return Vector3(
+		clamp(p.x, -WORLD_HALF_EXTENT, WORLD_HALF_EXTENT),
+		0.0,
+		clamp(p.y, -WORLD_HALF_EXTENT, WORLD_HALF_EXTENT)
+	)
+
+## Finds a clear machine placement coordinate near `desired` without overlapping deposits, hubs, or machines.
+func find_clear_placement(desired: Vector3, machines: Array[Machine]) -> Vector3:
+	var p := Vector2(
+		clamp(desired.x, -WORLD_HALF_EXTENT + 1.0, WORLD_HALF_EXTENT - 1.0),
+		clamp(desired.z, -WORLD_HALF_EXTENT + 1.0, WORLD_HALF_EXTENT - 1.0)
+	)
+	for _pass in 4:
+		for d in deposits:
+			var dp: Vector3 = d["position"]
+			p = _push_out_circle(p, Vector2(dp.x, dp.z), 2.35)
+		for hub_id in hubs.keys():
+			var hp: Vector3 = hubs[hub_id]["position"]
+			p = _push_out_circle(p, Vector2(hp.x, hp.z), 3.3)
+		for m in machines:
+			var mp: Vector3 = m.world_position
+			p = _push_out_circle(p, Vector2(mp.x, mp.z), 1.95)
+	return Vector3(
+		clamp(p.x, -WORLD_HALF_EXTENT + 1.0, WORLD_HALF_EXTENT - 1.0),
+		0.0,
+		clamp(p.y, -WORLD_HALF_EXTENT + 1.0, WORLD_HALF_EXTENT - 1.0)
+	)
+
+static func _push_out_circle(point: Vector2, center: Vector2, min_radius: float) -> Vector2:
+	var diff: Vector2 = point - center
+	var dist_sq: float = diff.length_squared()
+	if dist_sq >= min_radius * min_radius:
+		return point
+	if dist_sq < 0.00001:
+		return center + Vector2(min_radius, 0.0)
+	return center + diff.normalized() * min_radius
+
 ## Returns the closest deposit within `max_range` of `pos`, or an empty Dictionary if none.
 func get_nearest_deposit(pos: Vector3, max_range: float = INTERACTION_RANGE) -> Dictionary:
 	var best: Dictionary = {}

@@ -76,6 +76,8 @@ var _machine_nodes: Dictionary = {}  # { machine_id: Node3D }
 var _machine_parts: Dictionary = {}  # { machine_id: Dictionary }
 var _reactor_popup_cooldowns: Dictionary = {}  # { machine_id: float }
 var _floating_texts: Array[Dictionary] = []
+var _world_labels: Array[Label3D] = []
+var _gun_muzzle: Marker3D
 
 var sky_spectacle_root: Node3D
 var _surge_aura_ring: MeshInstance3D
@@ -147,6 +149,7 @@ func rebuild_from_state() -> void:
 	_machine_nodes.clear()
 	_machine_parts.clear()
 	_reactor_popup_cooldowns.clear()
+	_world_labels.clear()
 
 	_rebuild_terrain_colors()
 	_spawn_energy_conduits()
@@ -243,7 +246,7 @@ func move_in_view_direction(input_dir: Vector2, delta: float) -> void:
 	var speed_mult: float = game_state.tech_tree.get_move_speed_multiplier()
 	if _is_sprinting:
 		speed_mult *= SPRINT_MULTIPLIER
-	game_state.planet.move_player(world_dir * MOVE_SPEED * speed_mult * delta)
+	game_state.planet.move_player_collided(world_dir * MOVE_SPEED * speed_mult * delta, game_state.machines)
 	if player_Visual and world_dir.length_squared() > 0.001:
 		var target_yaw: float = atan2(-world_dir.x, -world_dir.z)
 		player_Visual.rotation.y = lerp_angle(player_Visual.rotation.y, target_yaw, min(1.0, delta * 12.0))
@@ -312,10 +315,7 @@ func get_build_preview_position() -> Vector3:
 	var yaw: float = player_Visual.rotation.y if player_Visual else camera_yaw
 	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var p: Vector3 = game_state.planet.player_position + forward * BUILD_PREVIEW_DISTANCE
-	p.x = clamp(p.x, -PlanetGrid.WORLD_HALF_EXTENT + 1.0, PlanetGrid.WORLD_HALF_EXTENT - 1.0)
-	p.z = clamp(p.z, -PlanetGrid.WORLD_HALF_EXTENT + 1.0, PlanetGrid.WORLD_HALF_EXTENT - 1.0)
-	p.y = 0.0
-	return p
+	return game_state.planet.find_clear_placement(p, game_state.machines)
 
 func get_build_preview_synergy() -> Dictionary:
 	if game_state == null or _build_def_id == "":
@@ -375,7 +375,8 @@ func interact_at_player() -> Dictionary:
 		var dp: Vector3 = near_dep["position"]
 		var dy: float = TerrainMath.get_height(dp.x, dp.z)
 		_fire_mining_beam(Vector3(dp.x, dy + 1.2, dp.z), ElementData.get_substance_color(elem_id))
-		spawn_floating_text(Vector3(dp.x, dy + 2.8, dp.z), "+%.1f %s" % [added, elem_id],
+		var jitter_x: float = sin(_anim_time * 13.7) * 0.45
+		spawn_floating_text(Vector3(dp.x + jitter_x, dy + 3.7, dp.z), "+%.1f %s" % [added, elem_id],
 			ElementData.get_substance_color(elem_id).lightened(0.25))
 		game_state.add_surge_charge(3.0)
 		mining_beam_fired.emit(elem_id)
@@ -459,30 +460,31 @@ func _build_environment() -> void:
 	env_resource.sky = sky
 	env_resource.background_mode = Environment.BG_SKY
 	env_resource.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env_resource.ambient_light_energy = 0.65
+	env_resource.ambient_light_energy = 0.42
 	env_resource.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env_resource.glow_enabled = true
-	env_resource.glow_intensity = 0.55
-	env_resource.glow_bloom = 0.25
+	env_resource.glow_intensity = 0.65
+	env_resource.glow_bloom = 0.28
+	env_resource.glow_hdr_threshold = 1.05
 	env_resource.fog_enabled = true
-	env_resource.fog_light_color = Color(0.18, 0.2, 0.28)
-	env_resource.fog_density = 0.0085
+	env_resource.fog_light_color = Color(0.14, 0.16, 0.24)
+	env_resource.fog_density = 0.0052
 	world_env.environment = env_resource
 	add_child(world_env)
 
 	sun_light = DirectionalLight3D.new()
 	sun_light.name = "DirectionalSun"
 	sun_light.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
-	sun_light.light_color = Color(1.0, 0.9, 0.78)
-	sun_light.light_energy = 1.45
+	sun_light.light_color = Color(1.0, 0.88, 0.74)
+	sun_light.light_energy = 1.15
 	sun_light.shadow_enabled = not _is_headless
 	add_child(sun_light)
 
 	fill_light = DirectionalLight3D.new()
 	fill_light.name = "RimFillLight"
 	fill_light.rotation_degrees = Vector3(-25.0, -142.0, 0.0)
-	fill_light.light_color = Color(0.45, 0.68, 1.0)
-	fill_light.light_energy = 0.45
+	fill_light.light_color = Color(0.42, 0.68, 1.0)
+	fill_light.light_energy = 0.38
 	fill_light.shadow_enabled = false
 	add_child(fill_light)
 
@@ -491,11 +493,17 @@ func _build_terrain() -> void:
 	ground_body.name = "PlanetGround"
 	terrain_mesh_inst = MeshInstance3D.new()
 	terrain_mesh_inst.name = "TerrainMesh"
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.88
-	mat.metallic = 0.08
-	terrain_mesh_inst.material_override = mat
+	var terrain_shader: Shader = load("res://src/shaders/alien_terrain.gdshader") as Shader
+	if terrain_shader != null:
+		var smat := ShaderMaterial.new()
+		smat.shader = terrain_shader
+		terrain_mesh_inst.material_override = smat
+	else:
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.88
+		mat.metallic = 0.08
+		terrain_mesh_inst.material_override = mat
 	ground_body.add_child(terrain_mesh_inst)
 	add_child(ground_body)
 	_rebuild_terrain_colors()
@@ -569,24 +577,18 @@ func _build_rocks() -> void:
 	rock_mat.albedo_color = Color(0.22, 0.24, 0.29)
 	rock_mat.roughness = 0.94
 
-	for i in 38:
-		var angle: float = float(i) * 2.39996
-		var radius: float = 11.0 + fmod(float(i) * 7.3, 42.0)
-		var rx: float = cos(angle) * radius
-		var rz: float = sin(angle) * radius
-		if _is_near_pad(rx, rz, 6.2):
-			continue
-		var ry: float = TerrainMath.get_height(rx, rz)
+	for rock_spec in TerrainMath.get_rock_positions():
+		var rp: Vector3 = rock_spec["pos"]
+		var h: float = float(rock_spec["height"])
 		var spire := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
-		var h: float = 1.2 + fmod(float(i) * 1.37, 3.8)
-		cyl.top_radius = 0.25 + fmod(float(i) * 0.19, 0.7)
-		cyl.bottom_radius = cyl.top_radius + 0.65
+		cyl.top_radius = float(rock_spec["top_radius"])
+		cyl.bottom_radius = float(rock_spec["radius"])
 		cyl.height = h
 		cyl.radial_segments = 6
 		spire.mesh = cyl
-		spire.position = Vector3(rx, ry + h * 0.42, rz)
-		spire.rotation = Vector3(sin(float(i)) * 0.14, float(i) * 0.9, cos(float(i)) * 0.12)
+		spire.position = Vector3(rp.x, rp.y + h * 0.42, rp.z)
+		spire.rotation = rock_spec["rot"]
 		spire.material_override = rock_mat
 		rocks_root.add_child(spire)
 
@@ -639,6 +641,25 @@ func _build_player_and_camera() -> void:
 	helmet.material_override = suit_mat
 	player_Visual.add_child(helmet)
 
+	# Dark wrap-around helmet band & neck collar (detail from third-person rear view)
+	var collar := MeshInstance3D.new()
+	var col_cyl := CylinderMesh.new()
+	col_cyl.top_radius = 0.34
+	col_cyl.bottom_radius = 0.35
+	col_cyl.height = 0.1
+	collar.mesh = col_cyl
+	collar.position = Vector3(0.0, 1.4, 0.0)
+	collar.material_override = dark_mat
+	player_Visual.add_child(collar)
+
+	var rear_band := MeshInstance3D.new()
+	var rb_box := BoxMesh.new()
+	rb_box.size = Vector3(0.56, 0.12, 0.22)
+	rear_band.mesh = rb_box
+	rear_band.position = Vector3(0.0, 1.62, 0.22)
+	rear_band.material_override = dark_mat
+	player_Visual.add_child(rear_band)
+
 	# Glowing visor facing -Z
 	var visor := MeshInstance3D.new()
 	var v_box := BoxMesh.new()
@@ -688,7 +709,7 @@ func _build_player_and_camera() -> void:
 	_thruster_cone.visible = false
 	player_Visual.add_child(_thruster_cone)
 
-	# Articulated limbs
+	# Articulated limbs + metallic shoulder pauldrons & dark boots
 	_left_leg = _make_limb(Vector3(0.22, 0.66, 0.24), Vector3(-0.18, 0.33, 0.0), dark_mat)
 	_right_leg = _make_limb(Vector3(0.22, 0.66, 0.24), Vector3(0.18, 0.33, 0.0), dark_mat)
 	_left_arm = _make_limb(Vector3(0.18, 0.58, 0.18), Vector3(-0.46, 1.02, 0.0), suit_mat)
@@ -697,6 +718,48 @@ func _build_player_and_camera() -> void:
 	player_Visual.add_child(_right_leg)
 	player_Visual.add_child(_left_arm)
 	player_Visual.add_child(_right_arm)
+
+	for side in [-1.0, 1.0]:
+		var pauldron := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.26, 0.16, 0.3)
+		pauldron.mesh = pb
+		pauldron.position = Vector3(side * 0.44, 1.32, 0.0)
+		pauldron.material_override = dark_mat
+		player_Visual.add_child(pauldron)
+
+		var boot := MeshInstance3D.new()
+		var bb := BoxMesh.new()
+		bb.size = Vector3(0.25, 0.16, 0.34)
+		boot.mesh = bb
+		boot.position = Vector3(0.0, -0.26, -0.05)
+		boot.material_override = dark_mat
+		if side < 0.0:
+			_left_leg.add_child(boot)
+		else:
+			_right_leg.add_child(boot)
+
+	# Sci-fi handheld mining extractor rifle on right arm
+	var rifle := MeshInstance3D.new()
+	var rf_box := BoxMesh.new()
+	rf_box.size = Vector3(0.12, 0.16, 0.62)
+	rifle.mesh = rf_box
+	rifle.position = Vector3(0.04, -0.1, -0.28)
+	rifle.material_override = dark_mat
+	_right_arm.add_child(rifle)
+
+	var muzzle_tip := MeshInstance3D.new()
+	var mt_sph := SphereMesh.new()
+	mt_sph.radius = 0.065
+	mt_sph.height = 0.13
+	muzzle_tip.mesh = mt_sph
+	muzzle_tip.position = Vector3(0.0, 0.0, -0.34)
+	muzzle_tip.material_override = visor_mat
+	rifle.add_child(muzzle_tip)
+
+	_gun_muzzle = Marker3D.new()
+	_gun_muzzle.position = Vector3(0.0, 0.0, -0.36)
+	rifle.add_child(_gun_muzzle)
 
 	# Catalytic Surge golden energy aura ring (visible only while Surge is active)
 	_surge_aura_ring = MeshInstance3D.new()
@@ -756,22 +819,27 @@ func _build_mining_effects() -> void:
 	_mining_sparks.name = "MiningSparks"
 	_mining_sparks.emitting = false
 	_mining_sparks.one_shot = true
-	_mining_sparks.amount = 14
-	_mining_sparks.lifetime = 0.45
+	_mining_sparks.amount = 16
+	_mining_sparks.lifetime = 0.48
 	_mining_sparks.explosiveness = 0.88
 	_mining_sparks.spread = 120.0
 	_mining_sparks.initial_velocity_min = 2.0
-	_mining_sparks.initial_velocity_max = 5.0
-	var p_mesh := BoxMesh.new()
-	p_mesh.size = Vector3(0.12, 0.12, 0.12)
+	_mining_sparks.initial_velocity_max = 5.4
+	var p_mesh := SphereMesh.new()
+	p_mesh.radial_segments = 4
+	p_mesh.rings = 2
+	p_mesh.radius = 0.075
+	p_mesh.height = 0.15
 	_mining_sparks.mesh = p_mesh
+	_mining_sparks.material_override = _make_additive_particle_material()
 	effects_root.add_child(_mining_sparks)
 
 func _fire_mining_beam(target_pos: Vector3, color: Color) -> void:
 	if player_root == null or _mining_beam == null:
 		return
-	var origin: Vector3 = player_root.position + Vector3(0.0, 1.15, 0.0)
-	_position_beam_between(_mining_beam, origin, target_pos, 0.06)
+	var origin: Vector3 = _gun_muzzle.global_position if (_gun_muzzle != null and _gun_muzzle.is_inside_tree()) \
+		else player_root.position + Vector3(0.0, 1.15, 0.0)
+	_position_beam_between(_mining_beam, origin, target_pos, 0.055)
 	_mining_beam_mat.albedo_color = color.lightened(0.2)
 	_mining_beam_mat.emission = color * 2.4
 	_mining_beam.visible = true
@@ -888,23 +956,34 @@ func _spawn_energy_conduits() -> void:
 		_conduit_mats[hub_id] = mat
 
 		var start_p: Vector3 = h["position"]
-		var segs: int = 8
+		var segs: int = 24
+		var collar_mat := StandardMaterial3D.new()
+		collar_mat.albedo_color = Color(0.28, 0.34, 0.42)
+		collar_mat.metallic = 0.65
 		for i in segs:
 			var t0: float = float(i) / float(segs)
 			var t1: float = float(i + 1) / float(segs)
 			var p0: Vector3 = start_p.lerp(core_pos, t0)
 			var p1: Vector3 = start_p.lerp(core_pos, t1)
-			p0.y = TerrainMath.get_height(p0.x, p0.z) + 0.16
-			p1.y = TerrainMath.get_height(p1.x, p1.z) + 0.16
+			p0.y = TerrainMath.get_height(p0.x, p0.z) + 0.14
+			p1.y = TerrainMath.get_height(p1.x, p1.z) + 0.14
 			var beam := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.14
-			cyl.bottom_radius = 0.14
+			cyl.top_radius = 0.13
+			cyl.bottom_radius = 0.13
 			cyl.height = 1.0
 			beam.mesh = cyl
 			beam.material_override = mat
 			conduits_root.add_child(beam)
-			_position_beam_between(beam, p0, p1, 0.14)
+			_position_beam_between(beam, p0, p1, 0.13)
+			if i > 0 and i % 4 == 0:
+				var j_ring := MeshInstance3D.new()
+				var jb := BoxMesh.new()
+				jb.size = Vector3(0.36, 0.34, 0.36)
+				j_ring.mesh = jb
+				j_ring.position = p0
+				j_ring.material_override = collar_mat
+				conduits_root.add_child(j_ring)
 
 		# Spawn 2 traveling plasma energy pulse orbs per conduit
 		var pulse_mat := StandardMaterial3D.new()
@@ -995,21 +1074,25 @@ func _spawn_deposit_node(dep: Dictionary) -> void:
 		shard.material_override = mat
 		root.add_child(shard)
 
-	# Rising ambient element vapor particles
+	# Rising ambient element vapor particles (additive glowing energy motes)
 	var vapor := CPUParticles3D.new()
-	vapor.amount = 6
-	vapor.lifetime = 2.2
+	vapor.amount = 8
+	vapor.lifetime = 2.1
 	vapor.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	vapor.emission_sphere_radius = 0.7
+	vapor.emission_sphere_radius = 0.65
 	vapor.direction = Vector3(0.0, 1.0, 0.0)
 	vapor.spread = 22.0
-	vapor.initial_velocity_min = 0.4
-	vapor.initial_velocity_max = 1.0
-	vapor.gravity = Vector3(0.0, 0.35, 0.0)
+	vapor.initial_velocity_min = 0.45
+	vapor.initial_velocity_max = 1.05
+	vapor.gravity = Vector3(0.0, 0.32, 0.0)
 	vapor.color = col.lightened(0.25)
-	var v_mesh := BoxMesh.new()
-	v_mesh.size = Vector3(0.1, 0.1, 0.1)
+	var v_mesh := SphereMesh.new()
+	v_mesh.radial_segments = 4
+	v_mesh.rings = 2
+	v_mesh.radius = 0.075
+	v_mesh.height = 0.15
 	vapor.mesh = v_mesh
+	vapor.material_override = _make_additive_particle_material()
 	vapor.position = Vector3(0.0, 1.2, 0.0)
 	root.add_child(vapor)
 
@@ -1033,9 +1116,11 @@ func _spawn_deposit_node(dep: Dictionary) -> void:
 	lbl.text = "%s [%s x%.1f]" % [dep["name"], dep["element"], float(dep["richness"])]
 	lbl.position = Vector3(0.0, 3.05, 0.0)
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.pixel_size = 0.0036
 	lbl.font_size = 40
 	lbl.modulate = col.lightened(0.35)
 	root.add_child(lbl)
+	_world_labels.append(lbl)
 
 	deposits_root.add_child(root)
 	_deposit_nodes[dep_id] = root
@@ -1106,8 +1191,10 @@ func _spawn_hub_node(hub: Dictionary) -> void:
 	lbl.name = "HubLabel"
 	lbl.position = Vector3(0.0, core.position.y + 2.1, 0.0)
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.pixel_size = 0.0036
 	lbl.font_size = 46
 	root.add_child(lbl)
+	_world_labels.append(lbl)
 
 	hubs_root.add_child(root)
 	_hub_nodes[hub_id] = root
@@ -1164,9 +1251,10 @@ func _spawn_machine_node(machine: Machine) -> void:
 	if machine.world_position == Vector3.ZERO and game_state != null:
 		var idx: int = max(0, machine.id - 1)
 		var angle: float = float(idx) * 1.15
-		var radius: float = 2.6 + float(idx / 6) * 1.5
+		var radius: float = 2.8 + float(idx / 6) * 1.8
 		var p: Vector3 = game_state.planet.player_position
-		machine.world_position = Vector3(p.x + cos(angle) * radius, 0.0, p.z + sin(angle) * radius)
+		var candidate := Vector3(p.x + cos(angle) * radius, 0.0, p.z + sin(angle) * radius)
+		machine.world_position = game_state.planet.find_clear_placement(candidate, game_state.machines)
 		game_state.sync_machine_synergy(machine)
 
 	var root := Node3D.new()
@@ -1305,8 +1393,10 @@ func _spawn_machine_node(machine: Machine) -> void:
 	lbl.text = "#%d %s" % [machine.id, machine.display_name]
 	lbl.position = Vector3(0.0, 2.25, 0.0)
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.pixel_size = 0.0036
 	lbl.font_size = 32
 	root.add_child(lbl)
+	_world_labels.append(lbl)
 
 	machines_root.add_child(root)
 	_machine_nodes[machine.id] = root
@@ -1333,35 +1423,34 @@ func _build_sky_spectacle() -> void:
 	sky_spectacle_root.name = "SkySpectacle"
 	add_child(sky_spectacle_root)
 
-	# Distant ringed alien gas giant in the northern sky
+	# Distant ringed alien gas giant clearly visible above northern horizon (UNSHADED + no fog)
 	var giant := MeshInstance3D.new()
 	giant.name = "RingedGasGiant"
 	var g_sph := SphereMesh.new()
-	g_sph.radius = 12.5
-	g_sph.height = 25.0
+	g_sph.radius = 15.0
+	g_sph.height = 30.0
 	giant.mesh = g_sph
-	giant.position = Vector3(-42.0, 48.0, -95.0)
+	giant.position = Vector3(-28.0, 22.0, -98.0)
 	var g_mat := StandardMaterial3D.new()
-	g_mat.albedo_color = Color(0.28, 0.42, 0.72)
-	g_mat.emission_enabled = true
-	g_mat.emission = Color(0.18, 0.32, 0.62) * 0.85
-	g_mat.roughness = 0.85
+	g_mat.albedo_color = Color(0.32, 0.56, 0.9)
+	g_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	g_mat.disable_fog = true
 	giant.material_override = g_mat
 	sky_spectacle_root.add_child(giant)
 
 	var giant_ring := MeshInstance3D.new()
 	giant_ring.name = "GasGiantRing"
 	var r_tor := TorusMesh.new()
-	r_tor.inner_radius = 15.5
-	r_tor.outer_radius = 22.0
+	r_tor.inner_radius = 18.5
+	r_tor.outer_radius = 26.5
 	giant_ring.mesh = r_tor
 	giant_ring.position = giant.position
 	giant_ring.scale = Vector3(1.0, 0.14, 1.0)
 	giant_ring.rotation_degrees = Vector3(18.0, 0.0, -24.0)
 	var r_mat := StandardMaterial3D.new()
-	r_mat.albedo_color = Color(0.65, 0.78, 0.95, 0.45)
-	r_mat.emission_enabled = true
-	r_mat.emission = Color(0.42, 0.6, 0.88) * 0.7
+	r_mat.albedo_color = Color(0.76, 0.88, 1.0, 0.62)
+	r_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	r_mat.disable_fog = true
 	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	giant_ring.material_override = r_mat
 	sky_spectacle_root.add_child(giant_ring)
@@ -1370,34 +1459,34 @@ func _build_sky_spectacle() -> void:
 	var moon := MeshInstance3D.new()
 	moon.name = "IceMoon"
 	var m_sph := SphereMesh.new()
-	m_sph.radius = 4.2
-	m_sph.height = 8.4
+	m_sph.radius = 5.0
+	m_sph.height = 10.0
 	moon.mesh = m_sph
-	moon.position = Vector3(38.0, 34.0, -80.0)
+	moon.position = Vector3(32.0, 17.0, -86.0)
 	var m_mat := StandardMaterial3D.new()
-	m_mat.albedo_color = Color(0.75, 0.88, 0.98)
-	m_mat.emission_enabled = true
-	m_mat.emission = Color(0.55, 0.75, 0.95) * 0.9
+	m_mat.albedo_color = Color(0.86, 0.94, 1.0)
+	m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m_mat.disable_fog = true
 	moon.material_override = m_mat
 	sky_spectacle_root.add_child(moon)
 
-	# Procedural upper-hemisphere starfield (60 glowing stars)
+	# Procedural starfield across elevation 4 deg to 55 deg (UNSHADED + no fog)
 	var star_mat := StandardMaterial3D.new()
-	star_mat.albedo_color = Color(0.95, 0.97, 1.0)
-	star_mat.emission_enabled = true
-	star_mat.emission = Color(0.9, 0.95, 1.0) * 1.8
+	star_mat.albedo_color = Color(0.95, 0.98, 1.0)
+	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	star_mat.disable_fog = true
 	var star_mesh := BoxMesh.new()
-	star_mesh.size = Vector3(0.45, 0.45, 0.45)
-	for i in 60:
+	star_mesh.size = Vector3(0.55, 0.55, 0.55)
+	for i in 90:
 		var theta: float = float(i) * 2.39996
-		var phi: float = 0.22 + fmod(float(i) * 0.37, 1.15)
-		var r: float = 110.0
+		var phi: float = deg_to_rad(4.0 + fmod(float(i) * 19.7, 51.0))
+		var r: float = 115.0
 		var star := MeshInstance3D.new()
 		star.mesh = star_mesh
 		star.material_override = star_mat
 		star.position = Vector3(
 			cos(theta) * cos(phi) * r,
-			sin(phi) * r + 14.0,
+			sin(phi) * r + 8.0,
 			sin(theta) * cos(phi) * r
 		)
 		sky_spectacle_root.add_child(star)
@@ -1498,6 +1587,18 @@ func _animate_world(delta: float) -> void:
 				var pulse: float = 1.0 + sin(_anim_time * 6.0 * surge_boost) * 0.35
 				c_mat.emission = (Color(1.0, 0.85, 0.25) if game_state.is_surge_active() else Color(1.0, 0.55, 0.18)) * (1.1 * pulse)
 
+	# Distance-aware Label3D culling prevents giant close-up text & far HUD clutter
+	if camera_3d != null and camera_3d.is_inside_tree():
+		var cam_pos: Vector3 = camera_3d.global_position
+		var valid_labels: Array[Label3D] = []
+		for lbl in _world_labels:
+			if not is_instance_valid(lbl):
+				continue
+			valid_labels.append(lbl)
+			var dist: float = cam_pos.distance_to(lbl.global_position)
+			lbl.visible = dist >= 3.5 and dist <= 28.0
+		_world_labels = valid_labels
+
 func _update_tank_visuals() -> void:
 	if game_state == null or _tank_left_mat == null:
 		return
@@ -1521,10 +1622,10 @@ func _update_atmosphere() -> void:
 	if sky_material == null or env_resource == null:
 		return
 	var r: float = _get_awakened_ratio()
-	sky_material.sky_top_color = Color(0.05, 0.08, 0.17).lerp(Color(0.08, 0.26, 0.46), r)
-	sky_material.sky_horizon_color = Color(0.24, 0.22, 0.34).lerp(Color(0.35, 0.62, 0.72), r)
-	env_resource.fog_light_color = Color(0.18, 0.2, 0.28).lerp(Color(0.28, 0.48, 0.56), r)
-	env_resource.ambient_light_energy = lerp(0.65, 1.0, r)
+	sky_material.sky_top_color = Color(0.03, 0.05, 0.13).lerp(Color(0.07, 0.24, 0.44), r)
+	sky_material.sky_horizon_color = Color(0.18, 0.17, 0.29).lerp(Color(0.28, 0.54, 0.66), r)
+	env_resource.fog_light_color = Color(0.14, 0.16, 0.24).lerp(Color(0.22, 0.42, 0.52), r)
+	env_resource.ambient_light_energy = lerp(0.42, 0.72, r)
 
 # --- SIGNAL HANDLERS ---
 
@@ -1573,6 +1674,14 @@ static func _position_beam_between(beam: MeshInstance3D, a: Vector3, b: Vector3,
 		cyl.height = length
 		cyl.top_radius = radius
 		cyl.bottom_radius = radius
+
+static func _make_additive_particle_material() -> StandardMaterial3D:
+	var pmat := StandardMaterial3D.new()
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pmat.vertex_color_use_as_albedo = true
+	return pmat
 
 static func _element_color(elem_id: String) -> Color:
 	return ElementData.get_substance_color(elem_id)

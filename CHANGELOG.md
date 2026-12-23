@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Fair-share per-element capacity reservation in `AutoExtractor` when multiple extractor element types run concurrently, eliminating shared-inventory factory deadlocks, plus `PlayerInventory.dump_element()`.
   - Added escalating machine build costs (`1.22^owned`), `paid_cost_joules` tracking (75% refund of actual paid cost), rebalanced reactor costs, `reactor_methane_burner` for `methane_combustion`, `GameState.is_power_blackout()`, and global alien hub reaction yield multipliers (`+0.25x` per minor hub, `+1.0x` for Central Core).
   - Added 6 tests in `test_economy_fixes.gd` (88 tests total).
+- **Milestone B — 3D Collision, Custom Terrain Shader, Visible Sky Spectacle & Visual Overhaul:**
+  - Added deterministic `TerrainMath.get_rock_positions()` shared by rendering and collision, with richer darker alien basalt biome colors (~28% darker) for high emissive contrast.
+  - Added `PlanetGrid.resolve_walk_position()`, `move_player_collided()`, and `find_clear_placement()` preventing character and machine clipping through crystals, hubs, rocks, and existing machines while preserving synergy range.
+  - Added custom procedural `src/shaders/alien_terrain.gdshader` with world-space micro-grain rock noise, topographic elevation contours, and faint tactical pad grid shimmer.
+  - Repositioned `RingedGasGiant`, `IceMoon`, and 90 stars into the visible northern horizon (`UNSHADED`, `disable_fog=true`), tuned lighting/fog contrast, upgraded particles to additive glowing diamond motes, expanded conduits to 24 segments with junction rings, added distance-aware `Label3D` culling (`3.5m..28m`), and added helmet collar/rear band, shoulder pauldrons, boots, and handheld mining extractor rifle.
+  - Added 3 tests in `test_collision_and_shaders.gd` (91 tests total).
 
 ### Changed
 - Scaled HUD panels, typography, `MinimapControl` (`230×230`), `CommandDeck` (`500px`), and modals proportionally for 1080p.
