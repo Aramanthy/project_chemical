@@ -100,3 +100,19 @@ func test_minimap_shifts_with_deck_quick_craft_codex_and_title_flow() -> void:
 
 	scene.get_parent().remove_child(scene)
 	scene.free()
+
+func test_display_1080p_configuration() -> void:
+	assert_eq(int(ProjectSettings.get_setting("display/window/size/viewport_width")), 1920)
+	assert_eq(int(ProjectSettings.get_setting("display/window/size/viewport_height")), 1080)
+	assert_eq(str(ProjectSettings.get_setting("display/window/stretch/mode")), "canvas_items")
+
+	var scene: Node = load("res://src/scenes/main.tscn").instantiate()
+	var vp: SubViewport = scene.get_node("WorldViewportContainer/SubViewport") as SubViewport
+	assert_true(vp != null)
+	# Verify authored scene size before stretch=true resizes it to the headless root window
+	assert_eq(vp.size, Vector2i(1920, 1080))
+	assert_eq(vp.msaa_3d, Viewport.MSAA_4X)
+	var tree: SceneTree = Engine.get_main_loop()
+	tree.root.add_child(scene)
+	scene.get_parent().remove_child(scene)
+	scene.free()

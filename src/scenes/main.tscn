@@ -77,7 +77,8 @@ stretch = true
 
 [node name="SubViewport" type="SubViewport" parent="WorldViewportContainer"]
 handle_input_locally = false
-size = Vector2i(1280, 720)
+msaa_3d = 2
+size = Vector2i(1920, 1080)
 render_target_update_mode = 4
 
 [node name="World3D" parent="WorldViewportContainer/SubViewport" instance=ExtResource("2_world3d")]
@@ -98,7 +99,7 @@ anchor_right = 1.0
 offset_left = 10.0
 offset_top = 10.0
 offset_right = -10.0
-offset_bottom = 78.0
+offset_bottom = 92.0
 grow_horizontal = 2
 theme_override_styles/panel = SubResource("StyleBoxGlass")
 
@@ -112,13 +113,13 @@ theme_override_constants/separation = 2
 
 [node name="Title" type="Label" parent="HUDLayer/TopBar/HBox/BrandCol"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 theme_override_colors/font_color = Color(0.75, 0.94, 1, 1)
 text = "PROJECT CHEMICAL: Planet Harvester"
 
 [node name="AscensionBadge" type="Label" parent="HUDLayer/TopBar/HBox/BrandCol"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.85, 0.68, 1, 1)
 text = "Ascension #0 • 0 Dark Catalysts"
 
@@ -130,20 +131,20 @@ theme_override_constants/separation = 1
 [node name="EnergyLabel" type="Label" parent="HUDLayer/TopBar/HBox/EnergyCol"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.25, 1)
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 26
 text = "Stored Energy: 0.0 J"
 horizontal_alignment = 1
 
 [node name="PowerLabel" type="Label" parent="HUDLayer/TopBar/HBox/EnergyCol"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 14
 text = "Output Power: 0.0 W"
 horizontal_alignment = 1
 
 [node name="SurgeCol" type="VBoxContainer" parent="HUDLayer/TopBar/HBox"]
 layout_mode = 2
-custom_minimum_size = Vector2(160, 0)
+custom_minimum_size = Vector2(210, 0)
 theme_override_constants/separation = 3
 
 [node name="SurgeButton" type="Button" parent="HUDLayer/TopBar/HBox/SurgeCol"]
@@ -190,12 +191,17 @@ layout_mode = 2
 focus_mode = 0
 text = "+60s"
 
+[node name="FullscreenButton" type="Button" parent="HUDLayer/TopBar/HBox/ActionsRow"]
+layout_mode = 2
+focus_mode = 0
+text = "[F11] Full"
+
 [node name="MissionPanel" type="PanelContainer" parent="HUDLayer"]
 layout_mode = 1
 offset_left = 10.0
-offset_top = 88.0
-offset_right = 310.0
-offset_bottom = 192.0
+offset_top = 104.0
+offset_right = 390.0
+offset_bottom = 232.0
 theme_override_styles/panel = SubResource("StyleBoxGlass")
 
 [node name="MissionLabel" type="RichTextLabel" parent="HUDLayer/MissionPanel"]
@@ -209,17 +215,17 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -206.0
-offset_top = 88.0
+offset_left = -256.0
+offset_top = 104.0
 offset_right = -10.0
-offset_bottom = 286.0
+offset_bottom = 352.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxGlass")
 
 [node name="Minimap" type="Control" parent="HUDLayer/MinimapContainer"]
 layout_mode = 2
-custom_minimum_size = Vector2(180, 180)
+custom_minimum_size = Vector2(230, 230)
 mouse_filter = 2
 script = ExtResource("3_minimap")
 
@@ -229,8 +235,8 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 10.0
-offset_top = -135.0
-offset_right = 410.0
+offset_top = -175.0
+offset_right = 500.0
 offset_bottom = -10.0
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxGlass")
@@ -247,9 +253,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -245.0
-offset_top = -132.0
-offset_right = 245.0
+offset_left = -320.0
+offset_top = -152.0
+offset_right = 320.0
 offset_bottom = -10.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -262,7 +268,7 @@ theme_override_constants/separation = 4
 [node name="PlanetStatusLabel" type="Label" parent="HUDLayer/BottomCenterBar/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.96, 0.78, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 14
 text = "Landing Basin (0.0, 0.0) | WASD Move • F Interact • Tab Deck"
 horizontal_alignment = 1
 autowrap_mode = 2
@@ -274,7 +280,7 @@ theme_override_constants/separation = 8
 [node name="StatusLabel" type="Label" parent="HUDLayer/BottomCenterBar/VBox/ChamberStrip"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 14
 text = "Status: Idle"
 
 [node name="AutoRepeatCheck" type="CheckBox" parent="HUDLayer/BottomCenterBar/VBox/ChamberStrip"]
@@ -328,8 +334,8 @@ anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -420.0
-offset_top = 88.0
+offset_left = -510.0
+offset_top = 104.0
 offset_right = -10.0
 offset_bottom = -10.0
 grow_horizontal = 0
@@ -560,6 +566,7 @@ R: Activate Catalytic Surge Overdrive (when 100%)
 B: Cancel 3D Build Ghost mode
 Tab: Toggle Command Deck
 M: Toggle Minimap Radar
+F11: Toggle Fullscreen
 Esc: Cancel Build Ghost or Close Deck"
 
 [node name="SysSep" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/System/VBox"]
@@ -598,10 +605,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -95.0
-offset_right = 210.0
-offset_bottom = 95.0
+offset_left = -260.0
+offset_top = -115.0
+offset_right = 260.0
+offset_bottom = 115.0
 grow_horizontal = 2
 grow_vertical = 2
 visible = false
@@ -636,10 +643,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -230.0
-offset_top = -110.0
-offset_right = 230.0
-offset_bottom = 110.0
+offset_left = -280.0
+offset_top = -130.0
+offset_right = 280.0
+offset_bottom = 130.0
 grow_horizontal = 2
 grow_vertical = 2
 visible = false
@@ -675,10 +682,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -260.0
-offset_top = -135.0
-offset_right = 260.0
-offset_bottom = 135.0
+offset_left = -340.0
+offset_top = -175.0
+offset_right = 340.0
+offset_bottom = 175.0
 grow_horizontal = 2
 grow_vertical = 2
 visible = false
@@ -691,21 +698,21 @@ theme_override_constants/separation = 14
 
 [node name="TitleText" type="Label" parent="HUDLayer/TitleOverlay/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 38
 theme_override_colors/font_color = Color(0.55, 0.94, 1, 1)
 text = "PROJECT CHEMICAL"
 horizontal_alignment = 1
 
 [node name="SubtitleText" type="Label" parent="HUDLayer/TitleOverlay/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(1, 0.86, 0.25, 1)
 text = "Planet Harvester — Synthesize Elements. Ignite the Core."
 horizontal_alignment = 1
 
 [node name="DeployButton" type="Button" parent="HUDLayer/TitleOverlay/VBox"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 52)
 focus_mode = 0
 text = "Deploy to Planet"
 
@@ -729,6 +736,7 @@ text = "New Expedition"
 [connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/SaveButton" to="." method="_on_save_pressed"]
 [connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/LoadButton" to="." method="_on_load_pressed"]
 [connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/OfflineButton" to="." method="_on_simulate_offline_pressed"]
+[connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/FullscreenButton" to="." method="_on_toggle_fullscreen_pressed"]
 [connection signal="toggled" from="HUDLayer/BottomCenterBar/VBox/ChamberStrip/AutoRepeatCheck" to="." method="_on_auto_repeat_toggled"]
 [connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/MineHButton" to="." method="_on_mine_hydrogen_pressed"]
 [connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/MineOButton" to="." method="_on_mine_oxygen_pressed"]
