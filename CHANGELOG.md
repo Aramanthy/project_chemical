@@ -77,6 +77,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added mouse right-drag orbit, wheel zoom, left-click 3D interact / ghost placement, keyboard shortcuts (`Tab`, `M`, `R`, `B`, `Esc`), `SynthAudio` integration, autosave/auto-load (disabled in headless mode), and Welcome-Back / Awakening modals.
   - Added per-machine toggle/dismantle (+75% refund) controls, deposit compass radar directory, and Star-Forge Ascension UI.
   - Expanded `test_main_scene.gd` and added `test_end_to_end.gd` simulating the full progression arc (78 tests total).
+- **Milestone 6 — Cinematic 3D Polish, Ambient Synth, UX Fixes & Codex:**
+  - Added alien sky spectacle in `PlanetWorld3D` (ringed gas giant, glowing ice moon, 60-star upper hemisphere), traveling cyan energy pulse orbs along online conduits, golden Catalytic Surge player aura ring, smooth `lerp_angle` character turning, throttled reactor floating `+Energy` popups, and cinematic title orbit mode.
+  - Added seamlessly loopable 3.0s sci-fi `ambient_drone` harmonic fifth pad in `SynthAudio` (`LOOP_FORWARD`, mute & ambient toggles, headless guard).
+  - Fixed Minimap/Command Deck overlap (radar shifts left dynamically when deck opens), handled `KEY_TAB` in `_input()` with `set_input_as_handled()`, added hold-LMB continuous mining, quick-craft hotbar (`1`–`5`), live button affordability tinting, 2-column ghost placement `GridContainer`, 6th `Codex` tab (expedition telemetry + elements/compounds/recipes reference), and cinematic `TitleOverlay` (interactive sessions only).
+  - Added 3 tests in `test_polish_features.gd` (81 tests total).
 
 ### Changed
 - Inventory capacity now applies only to raw elements; reaction compounds (e.g. `H2O`, `CH4`) are stored uncapped.

@@ -71,9 +71,15 @@ var _hub_core_base_y: Dictionary = {} # { hub_id: float }
 var _hub_halos: Dictionary = {}      # { hub_id: Node3D }
 var _hub_beacons: Dictionary = {}    # { hub_id: MeshInstance3D }
 var _conduit_mats: Dictionary = {}   # { hub_id: StandardMaterial3D }
+var _conduit_pulses: Array[Dictionary] = []  # { hub_id, start, end, phase, node }
 var _machine_nodes: Dictionary = {}  # { machine_id: Node3D }
 var _machine_parts: Dictionary = {}  # { machine_id: Dictionary }
+var _reactor_popup_cooldowns: Dictionary = {}  # { machine_id: float }
 var _floating_texts: Array[Dictionary] = []
+
+var sky_spectacle_root: Node3D
+var _surge_aura_ring: MeshInstance3D
+var cinematic_orbit: bool = false
 
 var _anim_time: float = 0.0
 var _walk_phase: float = 0.0
@@ -85,6 +91,7 @@ var _is_headless: bool = false
 func _ready() -> void:
 	_is_headless = DisplayServer.get_name().to_lower().contains("headless")
 	_build_environment()
+	_build_sky_spectacle()
 	_build_terrain()
 	_build_rocks()
 	_build_player_and_camera()
@@ -136,8 +143,10 @@ func rebuild_from_state() -> void:
 	_hub_halos.clear()
 	_hub_beacons.clear()
 	_conduit_mats.clear()
+	_conduit_pulses.clear()
 	_machine_nodes.clear()
 	_machine_parts.clear()
+	_reactor_popup_cooldowns.clear()
 
 	_rebuild_terrain_colors()
 	_spawn_energy_conduits()
@@ -158,7 +167,22 @@ func _process(delta: float) -> void:
 	_is_moving_this_frame = false
 	_is_sprinting = false
 
+	for r_id in _reactor_popup_cooldowns.keys():
+		var rem: float = float(_reactor_popup_cooldowns[r_id]) - delta
+		if rem <= 0.0:
+			_reactor_popup_cooldowns.erase(r_id)
+		else:
+			_reactor_popup_cooldowns[r_id] = rem
+
 	if game_state != null:
+		if cinematic_orbit:
+			rotate_camera_yaw(0.18 * delta)
+			_animate_avatar(delta)
+			_animate_world(delta)
+			_update_laser_effect(delta)
+			_update_floating_texts(delta)
+			return
+
 		var input_dir := Vector2.ZERO
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 			input_dir.y -= 1.0
@@ -221,7 +245,18 @@ func move_in_view_direction(input_dir: Vector2, delta: float) -> void:
 		speed_mult *= SPRINT_MULTIPLIER
 	game_state.planet.move_player(world_dir * MOVE_SPEED * speed_mult * delta)
 	if player_Visual and world_dir.length_squared() > 0.001:
-		player_Visual.rotation.y = atan2(-world_dir.x, -world_dir.z)
+		var target_yaw: float = atan2(-world_dir.x, -world_dir.z)
+		player_Visual.rotation.y = lerp_angle(player_Visual.rotation.y, target_yaw, min(1.0, delta * 12.0))
+
+func set_cinematic_orbit(enabled: bool) -> void:
+	cinematic_orbit = enabled
+	if cinematic_orbit:
+		camera_distance = 14.0
+		camera_pitch = -0.45
+	else:
+		camera_distance = 8.5
+		camera_pitch = -0.42
+	_apply_camera_offset()
 
 func rotate_camera_yaw(delta_rad: float) -> void:
 	camera_yaw += delta_rad
@@ -663,6 +698,23 @@ func _build_player_and_camera() -> void:
 	player_Visual.add_child(_left_arm)
 	player_Visual.add_child(_right_arm)
 
+	# Catalytic Surge golden energy aura ring (visible only while Surge is active)
+	_surge_aura_ring = MeshInstance3D.new()
+	_surge_aura_ring.name = "SurgeAuraRing"
+	var aura_torus := TorusMesh.new()
+	aura_torus.inner_radius = 0.88
+	aura_torus.outer_radius = 1.02
+	_surge_aura_ring.mesh = aura_torus
+	_surge_aura_ring.position = Vector3(0.0, 0.25, 0.0)
+	var aura_mat := StandardMaterial3D.new()
+	aura_mat.albedo_color = Color(1.0, 0.86, 0.2, 0.78)
+	aura_mat.emission_enabled = true
+	aura_mat.emission = Color(1.0, 0.82, 0.15) * 2.1
+	aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_surge_aura_ring.material_override = aura_mat
+	_surge_aura_ring.visible = false
+	player_root.add_child(_surge_aura_ring)
+
 	# Over-the-shoulder Third-Person Camera Rig
 	camera_pivot = Node3D.new()
 	camera_pivot.name = "CameraPivot"
@@ -853,6 +905,28 @@ func _spawn_energy_conduits() -> void:
 			beam.material_override = mat
 			conduits_root.add_child(beam)
 			_position_beam_between(beam, p0, p1, 0.14)
+
+		# Spawn 2 traveling plasma energy pulse orbs per conduit
+		var pulse_mat := StandardMaterial3D.new()
+		pulse_mat.albedo_color = Color(0.55, 0.98, 1.0)
+		pulse_mat.emission_enabled = true
+		pulse_mat.emission = Color(0.35, 0.95, 1.0) * 2.6
+		for orb_idx in 2:
+			var orb := MeshInstance3D.new()
+			var sph := SphereMesh.new()
+			sph.radius = 0.28
+			sph.height = 0.56
+			orb.mesh = sph
+			orb.material_override = pulse_mat
+			orb.visible = game_state.planet.is_hub_activated(hub_id)
+			conduits_root.add_child(orb)
+			_conduit_pulses.append({
+				"hub_id": hub_id,
+				"start": start_p,
+				"end": core_pos,
+				"phase": float(orb_idx) * 0.5,
+				"node": orb
+			})
 		_refresh_conduit_visual(hub_id)
 
 func _refresh_conduit_visual(hub_id: String) -> void:
@@ -1238,6 +1312,96 @@ func _spawn_machine_node(machine: Machine) -> void:
 	_machine_nodes[machine.id] = root
 	_machine_parts[machine.id] = parts
 
+	if machine is ReactorMachine:
+		var rm := machine as ReactorMachine
+		var cb := _on_reactor_popup_completed.bind(machine.id)
+		if not rm.chamber.reaction_completed.is_connected(cb):
+			rm.chamber.reaction_completed.connect(cb)
+
+func _on_reactor_popup_completed(_recipe_id: String, energy_generated: float, machine_id: int) -> void:
+	if _reactor_popup_cooldowns.has(machine_id) or not _machine_nodes.has(machine_id):
+		return
+	var node: Node3D = _machine_nodes[machine_id]
+	if not is_instance_valid(node):
+		return
+	_reactor_popup_cooldowns[machine_id] = 2.5
+	spawn_floating_text(node.position + Vector3(0.0, 2.5, 0.0),
+		"+" + EnergySystem.format_joules(energy_generated), Color(1.0, 0.88, 0.35))
+
+func _build_sky_spectacle() -> void:
+	sky_spectacle_root = Node3D.new()
+	sky_spectacle_root.name = "SkySpectacle"
+	add_child(sky_spectacle_root)
+
+	# Distant ringed alien gas giant in the northern sky
+	var giant := MeshInstance3D.new()
+	giant.name = "RingedGasGiant"
+	var g_sph := SphereMesh.new()
+	g_sph.radius = 12.5
+	g_sph.height = 25.0
+	giant.mesh = g_sph
+	giant.position = Vector3(-42.0, 48.0, -95.0)
+	var g_mat := StandardMaterial3D.new()
+	g_mat.albedo_color = Color(0.28, 0.42, 0.72)
+	g_mat.emission_enabled = true
+	g_mat.emission = Color(0.18, 0.32, 0.62) * 0.85
+	g_mat.roughness = 0.85
+	giant.material_override = g_mat
+	sky_spectacle_root.add_child(giant)
+
+	var giant_ring := MeshInstance3D.new()
+	giant_ring.name = "GasGiantRing"
+	var r_tor := TorusMesh.new()
+	r_tor.inner_radius = 15.5
+	r_tor.outer_radius = 22.0
+	giant_ring.mesh = r_tor
+	giant_ring.position = giant.position
+	giant_ring.scale = Vector3(1.0, 0.14, 1.0)
+	giant_ring.rotation_degrees = Vector3(18.0, 0.0, -24.0)
+	var r_mat := StandardMaterial3D.new()
+	r_mat.albedo_color = Color(0.65, 0.78, 0.95, 0.45)
+	r_mat.emission_enabled = true
+	r_mat.emission = Color(0.42, 0.6, 0.88) * 0.7
+	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	giant_ring.material_override = r_mat
+	sky_spectacle_root.add_child(giant_ring)
+
+	# Smaller glowing ice moon
+	var moon := MeshInstance3D.new()
+	moon.name = "IceMoon"
+	var m_sph := SphereMesh.new()
+	m_sph.radius = 4.2
+	m_sph.height = 8.4
+	moon.mesh = m_sph
+	moon.position = Vector3(38.0, 34.0, -80.0)
+	var m_mat := StandardMaterial3D.new()
+	m_mat.albedo_color = Color(0.75, 0.88, 0.98)
+	m_mat.emission_enabled = true
+	m_mat.emission = Color(0.55, 0.75, 0.95) * 0.9
+	moon.material_override = m_mat
+	sky_spectacle_root.add_child(moon)
+
+	# Procedural upper-hemisphere starfield (60 glowing stars)
+	var star_mat := StandardMaterial3D.new()
+	star_mat.albedo_color = Color(0.95, 0.97, 1.0)
+	star_mat.emission_enabled = true
+	star_mat.emission = Color(0.9, 0.95, 1.0) * 1.8
+	var star_mesh := BoxMesh.new()
+	star_mesh.size = Vector3(0.45, 0.45, 0.45)
+	for i in 60:
+		var theta: float = float(i) * 2.39996
+		var phi: float = 0.22 + fmod(float(i) * 0.37, 1.15)
+		var r: float = 110.0
+		var star := MeshInstance3D.new()
+		star.mesh = star_mesh
+		star.material_override = star_mat
+		star.position = Vector3(
+			cos(theta) * cos(phi) * r,
+			sin(phi) * r + 14.0,
+			sin(theta) * cos(phi) * r
+		)
+		sky_spectacle_root.add_child(star)
+
 # --- ANIMATION & ATMOSPHERE ---
 
 func _animate_avatar(delta: float) -> void:
@@ -1256,6 +1420,14 @@ func _animate_avatar(delta: float) -> void:
 
 	if _thruster_cone:
 		_thruster_cone.visible = _is_sprinting and _is_moving_this_frame
+
+	if _surge_aura_ring and game_state != null:
+		var surge_on: bool = game_state.is_surge_active()
+		_surge_aura_ring.visible = surge_on
+		if surge_on:
+			_surge_aura_ring.rotation.y += delta * 4.0
+			var pulse_s: float = 1.0 + sin(_anim_time * 9.0) * 0.1
+			_surge_aura_ring.scale = Vector3(pulse_s, 1.0, pulse_s)
 
 func _animate_world(delta: float) -> void:
 	var surge_boost: float = 2.4 if game_state.is_surge_active() else 1.0
@@ -1283,6 +1455,21 @@ func _animate_world(delta: float) -> void:
 		halo.rotation.z += delta * (speed * 1.4)
 		var base_y: float = float(_hub_core_base_y.get(hub_id, core.position.y))
 		core.position.y = base_y + sin(_anim_time * (2.2 if active else 0.9)) * 0.22
+
+	# Animate traveling energy pulse orbs along online conduits
+	for pulse in _conduit_pulses:
+		var orb: MeshInstance3D = pulse["node"]
+		if not is_instance_valid(orb):
+			continue
+		var active_c: bool = game_state.planet.is_hub_activated(str(pulse["hub_id"]))
+		orb.visible = active_c
+		if active_c:
+			var ph: float = fmod(float(pulse["phase"]) + delta * 0.42, 1.0)
+			pulse["phase"] = ph
+			var sp: Vector3 = pulse["start"]
+			var ep: Vector3 = pulse["end"]
+			var pos_xz: Vector3 = sp.lerp(ep, ph)
+			orb.position = Vector3(pos_xz.x, TerrainMath.get_height(pos_xz.x, pos_xz.z) + 0.25, pos_xz.z)
 
 	# Animate machines
 	for m in game_state.machines:

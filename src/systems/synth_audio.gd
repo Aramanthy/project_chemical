@@ -22,10 +22,12 @@ const SOUND_IDS: Array[String] = [
 ]
 
 var muted: bool = false
+var ambient_enabled: bool = true
 var is_headless: bool = false
 
 var _clips: Dictionary = {}  # { sound_id: AudioStreamWAV }
 var _pool: Array[AudioStreamPlayer] = []
+var _ambient_player: AudioStreamPlayer
 var _next_player_idx: int = 0
 
 func _ready() -> void:
@@ -42,6 +44,11 @@ func _build_pool() -> void:
 		add_child(player)
 		_pool.append(player)
 
+	_ambient_player = AudioStreamPlayer.new()
+	_ambient_player.name = "AmbientDrone"
+	_ambient_player.volume_db = -20.0
+	add_child(_ambient_player)
+
 func synthesize_all() -> void:
 	_clips["mine_ping"] = _synth_chirp(520.0, 980.0, 0.11, 0.45, "sine")
 	_clips["reaction_complete"] = _synth_arpeggio([440.0, 554.37, 659.25], 0.09, 0.42)
@@ -52,9 +59,35 @@ func synthesize_all() -> void:
 	_clips["surge_activate"] = _synth_chirp(180.0, 1240.0, 0.48, 0.5, "triangle")
 	_clips["ui_click"] = _synth_chirp(760.0, 620.0, 0.04, 0.28, "sine")
 	_clips["ui_error"] = _synth_chirp(240.0, 140.0, 0.16, 0.38, "noise_mix")
+	_clips["ambient_drone"] = _synth_ambient_pad(3.0, 0.35)
 
 func set_muted(value: bool) -> void:
 	muted = value
+	if muted:
+		stop_ambient()
+	elif ambient_enabled:
+		start_ambient()
+
+func set_ambient_enabled(value: bool) -> void:
+	ambient_enabled = value
+	if ambient_enabled and not muted:
+		start_ambient()
+	else:
+		stop_ambient()
+
+func start_ambient() -> void:
+	if muted or not ambient_enabled or is_headless or _ambient_player == null:
+		return
+	if not _clips.has("ambient_drone"):
+		return
+	if _ambient_player.stream != _clips["ambient_drone"]:
+		_ambient_player.stream = _clips["ambient_drone"]
+	if not _ambient_player.playing:
+		_ambient_player.play()
+
+func stop_ambient() -> void:
+	if _ambient_player != null and _ambient_player.playing:
+		_ambient_player.stop()
 
 func get_clip(sound_id: String) -> AudioStreamWAV:
 	return _clips.get(sound_id, null)
@@ -142,3 +175,25 @@ static func _synth_chord_swell(freqs: Array, duration: float, gain: float) -> Au
 			sum += sin(phases[f_idx] * TAU)
 		samples[i] = sum * inv_n * env * gain
 	return _make_wav(samples)
+
+## Generates a seamlessly loopable warm sci-fi harmonic fifth pad (frequencies are exact integer cycles over `duration`).
+static func _synth_ambient_pad(duration: float, gain: float) -> AudioStreamWAV:
+	var count: int = max(1, int(duration * SAMPLE_RATE))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	# Exact integer cycle counts over 3.0s ensure zero click at the loop boundary
+	var base_cycles: Array = [165.0, 249.0, 330.0, 495.0]  # ~A1, ~E2, ~A2, ~E3
+	for i in count:
+		var u: float = float(i) / float(count)
+		var lfo: float = 0.72 + 0.28 * sin(u * TAU * 1.0)
+		var sum: float = 0.0
+		for c_idx in base_cycles.size():
+			var cycles: float = float(base_cycles[c_idx])
+			var weight: float = 1.0 / (1.0 + float(c_idx) * 0.45)
+			sum += sin(u * TAU * cycles) * weight
+		samples[i] = (sum / 2.4) * lfo * gain
+	var wav: AudioStreamWAV = _make_wav(samples)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = count
+	return wav
