@@ -87,6 +87,9 @@ var cinematic_orbit: bool = false
 var asset_theme: String = AssetCatalog.get_active_theme()
 var _player_model_root: Node3D
 var _player_anim_player: AnimationPlayer
+var _player_skeleton: Skeleton3D
+var _tail_root: Node3D
+var _tail_segments: Array[Node3D] = []
 var _player_anim_idle: String = ""
 var _player_anim_walk: String = ""
 var _player_anim_run: String = ""
@@ -690,6 +693,9 @@ func _build_player_visual() -> void:
 	_gun_muzzle = null
 	_player_model_root = null
 	_player_anim_player = null
+	_player_skeleton = null
+	_tail_root = null
+	_tail_segments.clear()
 	_player_anim_idle = ""
 	_player_anim_walk = ""
 	_player_anim_run = ""
@@ -717,9 +723,16 @@ func _build_player_visual() -> void:
 	if asset_avatar != null:
 		_player_model_root = asset_avatar
 		player_Visual.add_child(asset_avatar)
+		var avatar_h: float = AssetCatalog.get_slot_top_y(asset_avatar, 1.85)
+		var is_panda: bool = asset_avatar.has_meta("is_red_panda")
 		_gun_muzzle = Marker3D.new()
-		_gun_muzzle.position = Vector3(0.35, 1.05, -0.58)
+		_gun_muzzle.position = Vector3(0.28, 0.72, -0.45) if is_panda else Vector3(0.35, min(1.05, avatar_h * 0.58), -0.58)
 		player_Visual.add_child(_gun_muzzle)
+		if is_panda:
+			_thruster_cone.position = Vector3(0.0, 0.56, 0.28)
+			_thruster_cone.scale = Vector3.ONE * 0.72
+			_player_skeleton = AssetCatalog.apply_red_panda_proportions(asset_avatar)
+			_build_red_panda_tail()
 
 		_player_anim_player = AssetCatalog.find_animation_player(asset_avatar)
 		if _player_anim_player != null:
@@ -861,6 +874,60 @@ static func _pick_anim(clips: PackedStringArray, candidates: Array) -> String:
 			if str(c).to_lower() == str(cand).to_lower():
 				return str(c)
 	return ""
+
+func _build_red_panda_tail() -> void:
+	if player_Visual == null:
+		return
+	_tail_root = Node3D.new()
+	_tail_root.name = "RedPandaTail"
+	_tail_root.position = Vector3(0.0, 0.38, 0.14)
+	player_Visual.add_child(_tail_root)
+
+	var rust_mat := StandardMaterial3D.new()
+	rust_mat.albedo_color = Color(0.76, 0.33, 0.14)
+	rust_mat.roughness = 0.92
+
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color(0.22, 0.12, 0.08)
+	dark_mat.roughness = 0.94
+
+	var specs := [
+		{ "r": 0.095, "zs": 1.25, "step": 0.10, "pitch": -4.0,  "dark": false },
+		{ "r": 0.125, "zs": 1.25, "step": 0.12, "pitch": 4.0,   "dark": true },
+		{ "r": 0.150, "zs": 1.25, "step": 0.13, "pitch": 10.0,  "dark": false },
+		{ "r": 0.158, "zs": 1.25, "step": 0.13, "pitch": 8.0,   "dark": true },
+		{ "r": 0.142, "zs": 1.25, "step": 0.12, "pitch": 8.0,   "dark": false },
+		{ "r": 0.118, "zs": 1.25, "step": 0.11, "pitch": 5.0,   "dark": true },
+		{ "r": 0.088, "zs": 1.35, "step": 0.10, "pitch": 3.0,   "dark": true },
+	]
+
+	var parent_node: Node3D = _tail_root
+	for i in specs.size():
+		var sp: Dictionary = specs[i]
+		var seg := Node3D.new()
+		seg.name = "TailSeg_%d" % i
+		var step_z: float = float(sp["step"])
+		seg.position = Vector3(0.0, 0.0, step_z if i > 0 else 0.0)
+		var base_pitch: float = deg_to_rad(float(sp["pitch"]))
+		seg.rotation.x = base_pitch
+		seg.set_meta("base_pitch", base_pitch)
+		parent_node.add_child(seg)
+
+		var puff := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		var r: float = float(sp["r"])
+		sph.radius = r
+		sph.height = r * 2.0
+		sph.radial_segments = 10
+		sph.rings = 6
+		puff.mesh = sph
+		puff.scale = Vector3(1.0, 0.94, float(sp["zs"]))
+		puff.position = Vector3(0.0, 0.0, step_z * 0.45)
+		puff.material_override = dark_mat if bool(sp["dark"]) else rust_mat
+		seg.add_child(puff)
+
+		_tail_segments.append(seg)
+		parent_node = seg
 
 func _make_limb(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var inst := MeshInstance3D.new()
@@ -1666,7 +1733,31 @@ func _animate_avatar(delta: float) -> void:
 		if desired != "" and desired != _player_last_anim:
 			_player_anim_player.play(desired, 0.15)
 			_player_last_anim = desired
-	elif _player_model_root != null:
+	if _player_skeleton != null and _player_model_root != null:
+		AssetCatalog.apply_red_panda_proportions(_player_model_root)
+	if not _tail_segments.is_empty():
+		var freq: float = 2.3
+		var amp: float = 0.075
+		var pitch_bob: float = 0.03
+		var base_tuck: float = 0.0
+		if _is_moving_this_frame:
+			if _is_sprinting:
+				freq = 13.0
+				amp = 0.09
+				pitch_bob = 0.04
+				base_tuck = -0.12
+			else:
+				freq = 7.5
+				amp = 0.13
+				pitch_bob = 0.06
+		for i in _tail_segments.size():
+			var seg: Node3D = _tail_segments[i]
+			var bp: float = float(seg.get_meta("base_pitch", 0.0))
+			if i == 0:
+				bp += base_tuck
+			seg.rotation.y = sin(_anim_time * freq - float(i) * 0.5) * amp
+			seg.rotation.x = bp + cos(_anim_time * freq * 0.5 - float(i) * 0.4) * pitch_bob
+	if _player_anim_player == null and _player_model_root != null:
 		if _is_moving_this_frame:
 			_walk_phase += delta * (13.0 if _is_sprinting else 8.5)
 			_player_model_root.position.y = absf(sin(_walk_phase)) * (0.12 if _is_sprinting else 0.07)

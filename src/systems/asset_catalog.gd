@@ -13,8 +13,10 @@ const THEMES: Dictionary = {
 	"mixed": {
 		"player": {
 			"path": "res://assets/models/quaternius/Astronaut_RaeTheRedPanda.gltf",
-			"target_height": 2.15,
+			"target_height": 1.52,
 			"rot_y": PI,
+			"y_offset": -0.02,
+			"red_panda_proportions": true,
 		},
 		"extractor_t1": {
 			"path": "res://assets/models/kaykit/space_base/drill_structure.gltf",
@@ -89,22 +91,22 @@ const THEMES: Dictionary = {
 			"rot_y": 0.3,
 		},
 		"rock_a": {
-			"path": "res://assets/models/kaykit/space_base/rocks_B.gltf",
+			"path": "res://assets/models/kenney/nature/rock_tallA.glb",
 			"target_height": 2.8,
-			"rot_y": 0.0,
-			"tint": Color(0.45, 0.47, 0.55),
-		},
-		"rock_b": {
-			"path": "res://assets/models/quaternius/Rock_Large_3.gltf",
-			"target_height": 3.8,
 			"rot_y": 0.0,
 			"tint": Color(0.42, 0.44, 0.52),
 		},
-		"rock_c": {
-			"path": "res://assets/models/kaykit/space_base/rock_B.gltf",
-			"target_height": 2.2,
+		"rock_b": {
+			"path": "res://assets/models/kenney/nature/rock_tallB.glb",
+			"target_height": 3.6,
 			"rot_y": 0.0,
-			"tint": Color(0.48, 0.5, 0.58),
+			"tint": Color(0.4, 0.42, 0.5),
+		},
+		"rock_c": {
+			"path": "res://assets/models/kenney/nature/rock_tallD.glb",
+			"target_height": 2.5,
+			"rot_y": 0.0,
+			"tint": Color(0.44, 0.46, 0.54),
 		},
 	},
 	"kenney": {
@@ -268,8 +270,9 @@ static func instantiate_slot(theme_id: String, slot: String, target_height_overr
 		# Center XZ on wrapper origin and rest bottom flush at y = 0.0
 		var center_x: float = aabb.position.x + aabb.size.x * 0.5
 		var center_z: float = aabb.position.z + aabb.size.z * 0.5
-		inner.position = Vector3(-center_x * scale_f, -aabb.position.y * scale_f, -center_z * scale_f)
-		wrapper.set_meta("asset_height", actual_h)
+		var y_offset: float = float(spec.get("y_offset", 0.0))
+		inner.position = Vector3(-center_x * scale_f, -aabb.position.y * scale_f + y_offset, -center_z * scale_f)
+		wrapper.set_meta("asset_height", max(0.2, actual_h + y_offset))
 		wrapper.set_meta("asset_radius", max(aabb.size.x, aabb.size.z) * 0.5 * scale_f)
 	else:
 		wrapper.set_meta("asset_height", target_h)
@@ -289,6 +292,9 @@ static func instantiate_slot(theme_id: String, slot: String, target_height_overr
 		apply_tint(inner, tint as Color, false)
 	if emissive_tint.a > 0.01:
 		apply_crystal_material(inner, emissive_tint, 1.05)
+	if bool(spec.get("red_panda_proportions", false)):
+		apply_red_panda_proportions(inner)
+		wrapper.set_meta("is_red_panda", true)
 
 	return wrapper
 
@@ -296,6 +302,42 @@ static func get_slot_top_y(node: Node3D, fallback_y: float) -> float:
 	if node != null and node.has_meta("asset_height"):
 		return float(node.get_meta("asset_height"))
 	return fallback_y
+
+static func find_skeleton(root: Node) -> Skeleton3D:
+	if root == null:
+		return null
+	if root is Skeleton3D:
+		return root as Skeleton3D
+	for c in root.get_children():
+		var found: Skeleton3D = find_skeleton(c)
+		if found != null:
+			return found
+	return null
+
+const RED_PANDA_BONE_SCALES: Dictionary = {
+	"Abdomen": Vector3(1.16, 0.94, 1.18),
+	"Torso": Vector3(1.08, 0.92, 1.12),
+	"Neck": Vector3(1.04, 0.82, 1.04),
+	"Head": Vector3(1.20, 1.16, 1.20),
+	"UpperArm.L": Vector3(0.95, 0.76, 0.95),
+	"UpperArm.R": Vector3(0.95, 0.76, 0.95),
+	"LowerArm.L": Vector3(0.90, 0.82, 0.90),
+	"LowerArm.R": Vector3(0.90, 0.82, 0.90),
+	"UpperLeg.L": Vector3(1.10, 0.75, 1.10),
+	"UpperLeg.R": Vector3(1.10, 0.75, 1.10),
+	"LowerLeg.L": Vector3(1.08, 0.78, 1.08),
+	"LowerLeg.R": Vector3(1.08, 0.78, 1.08),
+}
+
+static func apply_red_panda_proportions(root: Node) -> Skeleton3D:
+	var sk: Skeleton3D = find_skeleton(root)
+	if sk == null:
+		return null
+	for bone_name in RED_PANDA_BONE_SCALES.keys():
+		var idx: int = sk.find_bone(str(bone_name))
+		if idx >= 0:
+			sk.set_bone_pose_scale(idx, RED_PANDA_BONE_SCALES[bone_name] as Vector3)
+	return sk
 
 static func find_animation_player(root: Node) -> AnimationPlayer:
 	if root == null:

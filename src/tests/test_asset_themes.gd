@@ -51,3 +51,26 @@ func test_world_3d_switches_themes_and_falls_back_cleanly() -> void:
 	world.set_asset_theme("nonexistent_theme")
 	assert_eq(world.machines_root.get_child_count(), 2, "Unknown theme falls back to procedural machines")
 	world.free()
+
+func test_red_panda_proportions_and_tail() -> void:
+	var state := GameState.new()
+	var world_scene: PackedScene = load("res://src/scenes/world_3d.tscn")
+	var world: PlanetWorld3D = world_scene.instantiate() as PlanetWorld3D
+	world.asset_theme = "mixed"
+	world._build_environment()
+	world._build_terrain()
+	world._build_rocks()
+	world._build_player_and_camera()
+	assert_eq(world._tail_segments.size(), 7, "Red panda must have 7 articulated tail segments")
+	assert_true(world._player_skeleton != null, "Red panda skeleton should be cached")
+	if world._player_skeleton != null:
+		var head_idx: int = world._player_skeleton.find_bone("Head")
+		var uleg_idx: int = world._player_skeleton.find_bone("UpperLeg.L")
+		var uarm_idx: int = world._player_skeleton.find_bone("UpperArm.L")
+		assert_true(head_idx >= 0 and world._player_skeleton.get_bone_pose_scale(head_idx).x > 1.0, "Head should be scaled up for cute red panda proportions")
+		assert_true(uleg_idx >= 0 and world._player_skeleton.get_bone_pose_scale(uleg_idx).y < 1.0, "UpperLeg.L should be shortened")
+		assert_true(uarm_idx >= 0 and world._player_skeleton.get_bone_pose_scale(uarm_idx).y < 1.0, "UpperArm.L should be shortened")
+	world._anim_time = 0.75
+	world._is_moving_this_frame = true
+	world._animate_avatar(0.1)
+	world.free()
