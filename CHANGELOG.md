@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added custom procedural `src/shaders/alien_terrain.gdshader` with world-space micro-grain rock noise, topographic elevation contours, and faint tactical pad grid shimmer.
   - Repositioned `RingedGasGiant`, `IceMoon`, and 90 stars into the visible northern horizon (`UNSHADED`, `disable_fog=true`), tuned lighting/fog contrast, upgraded particles to additive glowing diamond motes, expanded conduits to 24 segments with junction rings, added distance-aware `Label3D` culling (`3.5m..28m`), and added helmet collar/rear band, shoulder pauldrons, boots, and handheld mining extractor rifle.
   - Added 3 tests in `test_collision_and_shaders.gd` (91 tests total).
+- **Milestone C — Horizon Compass, Resource Strip, Streamlined Automation & UX Polish:**
+  - Added `CompassBar` (`src/scenes/compass_bar.gd`) scrolling cardinal headings + Alien Hub/nearby deposit markers centered below TopBar.
+  - Added always-visible color-coded `ResourceStrip` above Quick-Craft row, live ingredient affordability tinting on Quick-Craft buttons (`1`–`5`), and `BlackoutBanner` with `[Solar Jump +15 kJ]` recovery.
+  - Merged duplicate `Automation` tab `Build` / `Place` lists into single-row cards (`Build <Name> (<Dynamic Cost>)` + `[3D]`), added Lab `[Vent Excess Raw Elements]` button and exploration yield hint.
+  - Hid `NewExpeditionButton` when no save exists, enlarged `MissionPanel` (`scroll_active=false`), added `"Expedition Log"` header inside `LogPanel`, and enabled `MOUSE_MODE_CAPTURED` 360° RMB camera orbit (restoring cursor on release/focus-out).
+  - Added `test_ux_fixes.gd` (92 tests total).
 
 ### Changed
 - Scaled HUD panels, typography, `MinimapControl` (`230×230`), `CommandDeck` (`500px`), and modals proportionally for 1080p.
