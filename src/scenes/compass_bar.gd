@@ -70,7 +70,7 @@ func _draw() -> void:
 		var sx: float = cx - (diff / (FOV_SPAN_RAD * 0.5)) * (w * 0.46)
 		var is_major: bool = str(item["label"]).length() == 1
 		var col := Color(0.85, 0.95, 1.0, 0.9) if is_major else Color(0.55, 0.72, 0.85, 0.6)
-		draw_string(font, Vector2(sx - 9.0, cy + 5.0), str(item["label"]), HORIZONTAL_ALIGNMENT_CENTER, 20.0, font_size, col)
+		draw_string(font, Vector2(sx - 18.0, cy + 5.0), str(item["label"]), HORIZONTAL_ALIGNMENT_CENTER, 36.0, font_size, col)
 
 	if game_state == null:
 		return
