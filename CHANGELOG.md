@@ -62,6 +62,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Upgraded `SaveSystem` to v2 (backward compatible with v1) persisting missions, prestige, surge charge/timer, peak power, and extractor synergy links.
   - Note: `MissionSystem.evaluate()` is invoked by the game controller (`main.gd`) rather than inside `SimulationLoop.step_dt()` to keep physics-step energy accounting strictly deterministic.
   - Added 4 unit tests in `test_missions_prestige.gd` (69 tests total).
+- **Milestone 3 — Sculpted 3D Terrain, Atmosphere, Animated Models & Build Ghost Mode:**
+  - Added `TerrainMath` (`src/systems/terrain_math.gd`) providing deterministic alien terrain height, unit normals, and evolving biome colors with flat landing/deposit/hub pads.
+  - Upgraded `PlanetWorld3D` (`src/scenes/world_3d.gd`) with `WorldEnvironment` (`ProceduralSkyMaterial`, fog, ACES tonemap, glow/bloom), 64×64 vertex-colored `ArrayMesh` terrain, procedural basalt spires, dynamic sky/fog transitions as hubs ignite, and terrain-hugging plasma energy conduits.
+  - Added articulated animated chemist avatar (limbs, helmet/visor, inventory-tinted backpack tanks, sprint jetpack thruster cone), 3D mining laser beam + `CPUParticles3D` sparks, floating 3D popups, and interactive 3D Build Ghost mode with deposit synergy tethers.
+  - Upgraded all deposits, auto-extractors (rotating drills + synergy tether), reactors (pulsing core + dual rotating containment rings), and alien hubs (stepped monolith, floating octahedron, rotating halo, sky-beacon beam).
+  - Added 5 unit/integration tests in `test_terrain_and_visuals.gd` (74 tests total).
 
 ### Changed
 - Inventory capacity now applies only to raw elements; reaction compounds (e.g. `H2O`, `CH4`) are stored uncapped.
