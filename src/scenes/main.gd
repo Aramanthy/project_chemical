@@ -31,7 +31,7 @@ var _has_pending_offline: bool = false
 @onready var inventory_label: Label = $HUDLayer/CommandDeck/Tabs/Lab/VBox/InventoryText
 @onready var progress_bar: ProgressBar = $HUDLayer/BottomCenterBar/VBox/ProgressBar
 @onready var status_label: Label = $HUDLayer/BottomCenterBar/VBox/ChamberStrip/StatusLabel
-@onready var log_box: RichTextLabel = $HUDLayer/LogPanel/LogBox
+@onready var log_box: RichTextLabel = $HUDLayer/LogPanel/VBox/LogBox
 @onready var auto_repeat_check: CheckBox = $HUDLayer/BottomCenterBar/VBox/ChamberStrip/AutoRepeatCheck
 @onready var build_buttons: VBoxContainer = $HUDLayer/CommandDeck/Tabs/Automation/VBox/BuildButtons
 @onready var machine_list: RichTextLabel = $HUDLayer/CommandDeck/Tabs/Automation/VBox/MachineList
@@ -54,18 +54,22 @@ var _has_pending_offline: bool = false
 @onready var radar_toggle_button: Button = $HUDLayer/TopBar/HBox/ActionsRow/RadarToggleButton
 @onready var extra_mine_buttons: VBoxContainer = $HUDLayer/CommandDeck/Tabs/Lab/VBox/ExtraMineButtons
 @onready var extra_recipe_buttons: VBoxContainer = $HUDLayer/CommandDeck/Tabs/Lab/VBox/ExtraRecipeButtons
-@onready var place_buttons: GridContainer = $HUDLayer/CommandDeck/Tabs/Automation/VBox/PlaceButtons
 @onready var machine_controls: VBoxContainer = $HUDLayer/CommandDeck/Tabs/Automation/VBox/MachineControls
 @onready var prestige_info_label: Label = $HUDLayer/CommandDeck/Tabs/Tech/VBox/PrestigeInfoLabel
 @onready var ascend_button: Button = $HUDLayer/CommandDeck/Tabs/Tech/VBox/AscendButton
 @onready var deposit_directory: RichTextLabel = $HUDLayer/CommandDeck/Tabs/Planet/VBox/DepositDirectory
 @onready var codex_text: RichTextLabel = $HUDLayer/CommandDeck/Tabs/Codex/VBox/CodexText
+@onready var compass_bar: CompassBar = $HUDLayer/CompassBar
+@onready var blackout_banner: PanelContainer = $HUDLayer/BlackoutBanner
+@onready var resource_strip: RichTextLabel = $HUDLayer/BottomCenterBar/VBox/ResourceStrip
+@onready var quick_craft_row: HBoxContainer = $HUDLayer/BottomCenterBar/VBox/QuickCraftRow
 @onready var top_bar: PanelContainer = $HUDLayer/TopBar
 @onready var mission_panel: PanelContainer = $HUDLayer/MissionPanel
 @onready var log_panel: PanelContainer = $HUDLayer/LogPanel
 @onready var bottom_center_bar: PanelContainer = $HUDLayer/BottomCenterBar
 @onready var title_overlay: PanelContainer = $HUDLayer/TitleOverlay
 @onready var deploy_button: Button = $HUDLayer/TitleOverlay/VBox/DeployButton
+@onready var new_expedition_button: Button = $HUDLayer/TitleOverlay/VBox/NewExpeditionButton
 @onready var offline_modal: PanelContainer = $HUDLayer/OfflineModal
 @onready var offline_modal_label: Label = $HUDLayer/OfflineModal/VBox/OfflineModalLabel
 @onready var awakening_modal: PanelContainer = $HUDLayer/AwakeningModal
@@ -122,6 +126,9 @@ func _ready() -> void:
 	if minimap:
 		minimap.bind(game_state, world_3d)
 
+	if compass_bar:
+		compass_bar.bind(game_state, world_3d)
+
 	if world_viewport_container:
 		world_viewport_container.gui_input.connect(_on_viewport_gui_input)
 
@@ -144,6 +151,8 @@ func _ready() -> void:
 	_refresh_all_ui()
 
 	# Cinematic Title Overlay in interactive sessions only (headless tests start straight in gameplay)
+	if new_expedition_button:
+		new_expedition_button.visible = loaded_save
 	if not _is_headless and title_overlay:
 		if deploy_button:
 			deploy_button.text = "Continue Expedition" if loaded_save else "Deploy to Planet"
@@ -156,6 +165,10 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _is_headless and game_state != null:
 		SaveSystem.save_to_file(game_state)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and _is_orbit_dragging:
+		_is_orbit_dragging = false
+		if not _is_headless:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _process(delta: float) -> void:
 	_playtime_sec += delta
@@ -182,6 +195,7 @@ func _process(delta: float) -> void:
 		_update_deposit_directory()
 		_update_inventory_ui()
 		_update_affordability_tints()
+		_update_blackout_banner()
 		if command_deck and command_deck.visible:
 			_update_codex_ui()
 
@@ -249,6 +263,8 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_RIGHT:
 			_is_orbit_dragging = mb.pressed
+			if not _is_headless:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mb.pressed else Input.MOUSE_MODE_VISIBLE
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			world_3d.zoom_camera(-0.9)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
@@ -305,22 +321,28 @@ func _create_extra_recipe_buttons() -> void:
 func _create_build_buttons() -> void:
 	for def_id in MachineCatalog.DEFS.keys():
 		var def: Dictionary = MachineCatalog.get_def(def_id)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+
 		var button := Button.new()
 		button.focus_mode = Control.FOCUS_NONE
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.text = "Build %s (%s)" % [def["name"], EnergySystem.format_joules(def["build_cost_joules"])]
 		button.tooltip_text = str(def.get("description", ""))
 		button.pressed.connect(_on_build_pressed.bind(def_id))
-		build_buttons.add_child(button)
+		row.add_child(button)
 		_build_btn_map[def_id] = button
 
-		if place_buttons:
-			var p_btn := Button.new()
-			p_btn.focus_mode = Control.FOCUS_NONE
-			p_btn.text = "Place: %s" % def["name"]
-			p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			p_btn.pressed.connect(_on_place_3d_pressed.bind(def_id))
-			place_buttons.add_child(p_btn)
-			_place_btn_map[def_id] = p_btn
+		var p_btn := Button.new()
+		p_btn.focus_mode = Control.FOCUS_NONE
+		p_btn.custom_minimum_size = Vector2(46.0, 0.0)
+		p_btn.text = "3D"
+		p_btn.tooltip_text = "Enter 3D Ghost placement mode for " + str(def["name"])
+		p_btn.pressed.connect(_on_place_3d_pressed.bind(def_id))
+		row.add_child(p_btn)
+		_place_btn_map[def_id] = p_btn
+
+		build_buttons.add_child(row)
 
 func _create_upgrade_buttons() -> void:
 	if not upgrade_buttons:
@@ -670,11 +692,38 @@ func _set_hud_visible(show_hud: bool) -> void:
 	if top_bar: top_bar.visible = show_hud
 	if mission_panel: mission_panel.visible = show_hud
 	if minimap_container: minimap_container.visible = show_hud
+	if compass_bar: compass_bar.visible = show_hud
 	if log_panel: log_panel.visible = show_hud
 	if bottom_center_bar: bottom_center_bar.visible = show_hud
+	if not show_hud and blackout_banner:
+		blackout_banner.visible = false
 	if not show_hud and command_deck:
 		command_deck.visible = false
 		_update_minimap_anchor()
+
+func _on_emergency_solar_pressed() -> void:
+	energy_system.add_energy(15000.0, false)
+	_play_sfx("reaction_complete")
+	_log("[color=yellow]Emergency solar capacitor discharged (+15.0 kJ).[/color]")
+	_update_blackout_banner()
+
+func _on_vent_excess_pressed() -> void:
+	var keep_cap: float = max(10.0, inventory.max_capacity * 0.5)
+	var active_types: int = max(1, game_state.get_distinct_extractor_element_count())
+	var per_elem_keep: float = keep_cap / float(active_types)
+	var total_dumped: float = 0.0
+	for elem_id in inventory.elements.keys():
+		if not PlayerInventory.is_capacity_limited(elem_id):
+			continue
+		var have: float = inventory.get_amount(elem_id)
+		if have > per_elem_keep:
+			total_dumped += inventory.dump_element(elem_id, have - per_elem_keep)
+	_play_sfx("ui_click")
+	_log("[color=orange]Vented %.1f excess raw elements to free storage.[/color]" % total_dumped)
+
+func _update_blackout_banner() -> void:
+	if blackout_banner:
+		blackout_banner.visible = (not _is_on_title_screen()) and game_state.is_power_blackout()
 
 func _on_start_expedition_pressed() -> void:
 	if title_overlay:
@@ -866,6 +915,7 @@ func _refresh_all_ui() -> void:
 	_update_prestige_ui()
 	_update_deposit_directory()
 	_update_affordability_tints()
+	_update_blackout_banner()
 	_update_codex_ui()
 	_on_surge_changed(game_state.surge_charge, game_state.surge_remaining_sec)
 
@@ -885,6 +935,16 @@ func _update_affordability_tints() -> void:
 		var hb: Button = _hub_btn_map[hub_id]
 		var can_h: bool = game_state.planet.can_activate_hub(hub_id, game_state, false)
 		hb.modulate = ready_col if can_h else dim_col
+	if quick_craft_row:
+		var qc_recipes := ["combustion_water", "hydrocarbon_methane", "sulfuric_acid", "thermite_ignition", "hydrogen_fusion"]
+		for idx in min(qc_recipes.size(), quick_craft_row.get_child_count()):
+			var qbtn := quick_craft_row.get_child(idx) as Button
+			if qbtn == null:
+				continue
+			var r_id: String = qc_recipes[idx]
+			var r: Dictionary = ElementData.get_recipe(r_id)
+			var can_craft: bool = game_state.is_recipe_unlocked(r_id) and inventory.has_elements(r.get("inputs", {}))
+			qbtn.modulate = ready_col if can_craft else dim_col
 
 func _update_codex_ui() -> void:
 	if not codex_text:
@@ -993,21 +1053,33 @@ func _format_compass_distance(target: Vector3) -> String:
 	return "%.0fm %s%s" % [dist, ns, ew]
 
 func _update_inventory_ui() -> void:
-	if not inventory_label:
-		return
-	var rates: Dictionary = game_state.get_element_rates()
-	var lines: Array[String] = []
-	for elem_id in inventory.elements.keys():
-		var amount: float = inventory.elements[elem_id]
-		var display_name: String = ElementData.get_substance_name(elem_id)
-		var rate: float = float(rates.get(elem_id, 0.0))
-		var rate_txt: String = " (%+.2f/s)" % rate if absf(rate) > 0.001 else ""
-		lines.append("• %s (%s): %.1f%s" % [display_name, elem_id, amount, rate_txt])
-	if lines.is_empty():
-		inventory_label.text = "Inventory empty.\nMine elements above or in 3D with [F]."
-	else:
-		lines.insert(0, "Capacity: %.1f / %.0f (raw elements)" % [inventory.get_capacity_usage(), inventory.max_capacity])
-		inventory_label.text = "\n".join(lines)
+	if inventory_label:
+		var rates: Dictionary = game_state.get_element_rates()
+		var lines: Array[String] = []
+		for elem_id in inventory.elements.keys():
+			var amount: float = inventory.elements[elem_id]
+			var display_name: String = ElementData.get_substance_name(elem_id)
+			var rate: float = float(rates.get(elem_id, 0.0))
+			var rate_txt: String = " (%+.2f/s)" % rate if absf(rate) > 0.001 else ""
+			lines.append("• %s (%s): %.1f%s" % [display_name, elem_id, amount, rate_txt])
+		if lines.is_empty():
+			inventory_label.text = "Inventory empty.\nMine elements above or in 3D with [F]."
+		else:
+			lines.insert(0, "Capacity: %.1f / %.0f (raw elements)" % [inventory.get_capacity_usage(), inventory.max_capacity])
+			inventory_label.text = "\n".join(lines)
+
+	if resource_strip:
+		var cap_str: String = "Cap %.0f/%.0f" % [inventory.get_capacity_usage(), inventory.max_capacity]
+		var pills: Array[String] = []
+		for k in ["H", "O", "C", "S", "Fe", "U", "EX_119", "H2O", "CH4", "H2SO4", "He"]:
+			var amt: float = inventory.get_amount(k)
+			if amt > 0.05:
+				var hex: String = ElementData.get_substance_color(k).lightened(0.25).to_html(false)
+				pills.append("[color=#%s]%s:%.0f[/color]" % [hex, k, amt])
+		if pills.is_empty():
+			resource_strip.text = "[center]%s  |  No elements yet — walk to a crystal & press F[/center]" % cap_str
+		else:
+			resource_strip.text = "[center]%s  |  %s[/center]" % [cap_str, "  ".join(pills)]
 
 func _play_sfx(sound_id: String, pitch_scale: float = 1.0) -> void:
 	if synth_audio:

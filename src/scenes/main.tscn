@@ -1,9 +1,10 @@
-[gd_scene load_steps=8 format=3 uid="uid://c8yj7x4n3q5o1"]
+[gd_scene load_steps=9 format=3 uid="uid://c8yj7x4n3q5o1"]
 
 [ext_resource type="Script" path="res://src/scenes/main.gd" id="1_main"]
 [ext_resource type="PackedScene" uid="uid://b6w3dplanet01" path="res://src/scenes/world_3d.tscn" id="2_world3d"]
 [ext_resource type="Script" path="res://src/scenes/minimap.gd" id="3_minimap"]
 [ext_resource type="Script" path="res://src/systems/synth_audio.gd" id="4_audio"]
+[ext_resource type="Script" path="res://src/scenes/compass_bar.gd" id="5_compass"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxGlass"]
 bg_color = Color(0.05, 0.08, 0.14, 0.78)
@@ -201,14 +202,56 @@ layout_mode = 1
 offset_left = 10.0
 offset_top = 104.0
 offset_right = 390.0
-offset_bottom = 232.0
+offset_bottom = 258.0
 theme_override_styles/panel = SubResource("StyleBoxGlass")
 
 [node name="MissionLabel" type="RichTextLabel" parent="HUDLayer/MissionPanel"]
 layout_mode = 2
 mouse_filter = 2
 bbcode_enabled = true
+scroll_active = false
 text = "Mission Loading..."
+
+[node name="CompassBar" type="Control" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -240.0
+offset_top = 100.0
+offset_right = 240.0
+offset_bottom = 128.0
+grow_horizontal = 2
+mouse_filter = 2
+script = ExtResource("5_compass")
+
+[node name="BlackoutBanner" type="PanelContainer" parent="HUDLayer"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -240.0
+offset_top = 136.0
+offset_right = 240.0
+offset_bottom = 180.0
+grow_horizontal = 2
+visible = false
+theme_override_styles/panel = SubResource("StyleBoxModal")
+
+[node name="HBox" type="HBoxContainer" parent="HUDLayer/BlackoutBanner"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="HUDLayer/BlackoutBanner/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.42, 0.35, 1)
+text = "POWER BLACKOUT — Machines Stalled"
+
+[node name="EmergencySolarBtn" type="Button" parent="HUDLayer/BlackoutBanner/HBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Solar Jump (+15 kJ)"
 
 [node name="MinimapContainer" type="PanelContainer" parent="HUDLayer"]
 layout_mode = 1
@@ -235,14 +278,25 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 10.0
-offset_top = -175.0
+offset_top = -182.0
 offset_right = 500.0
 offset_bottom = -10.0
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxGlass")
 
-[node name="LogBox" type="RichTextLabel" parent="HUDLayer/LogPanel"]
+[node name="VBox" type="VBoxContainer" parent="HUDLayer/LogPanel"]
 layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="LogHeader" type="Label" parent="HUDLayer/LogPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "Expedition Log"
+
+[node name="LogBox" type="RichTextLabel" parent="HUDLayer/LogPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
 bbcode_enabled = true
 scroll_following = true
 
@@ -253,9 +307,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -320.0
-offset_top = -152.0
-offset_right = 320.0
+offset_left = -330.0
+offset_top = -182.0
+offset_right = 330.0
 offset_bottom = -10.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -292,6 +346,14 @@ text = "Auto-Repeat"
 layout_mode = 2
 custom_minimum_size = Vector2(0, 14)
 step = 1.0
+
+[node name="ResourceStrip" type="RichTextLabel" parent="HUDLayer/BottomCenterBar/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 22)
+mouse_filter = 2
+bbcode_enabled = true
+scroll_active = false
+text = "Cap 0/100 | Inventory empty"
 
 [node name="QuickCraftRow" type="HBoxContainer" parent="HUDLayer/BottomCenterBar/VBox"]
 layout_mode = 2
@@ -359,7 +421,8 @@ theme_override_constants/separation = 6
 [node name="MiningHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
-text = "Manual Element Extraction"
+autowrap_mode = 2
+text = "Emergency Drone Sampling (Explore 3D Vents for x1.5–x3.0 Yield!)"
 
 [node name="MineHButton" type="Button" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
 layout_mode = 2
@@ -397,6 +460,11 @@ text = "Storage & Element Flow (/s)"
 layout_mode = 2
 text = "Inventory empty."
 autowrap_mode = 2
+
+[node name="VentExcessButton" type="Button" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Vent Excess Raw Elements (Keep 50%)"
 
 [node name="Sep2" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/Lab/VBox"]
 layout_mode = 2
@@ -438,17 +506,11 @@ theme_override_constants/separation = 6
 [node name="BuildHeader" type="Label" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
-text = "Deploy Machines (Quick Build / 3D Ghost)"
+text = "Deploy Machines (Build / [3D] Ghost Place)"
 
 [node name="BuildButtons" type="VBoxContainer" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 4
-
-[node name="PlaceButtons" type="GridContainer" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
-layout_mode = 2
-columns = 2
-theme_override_constants/h_separation = 4
-theme_override_constants/v_separation = 4
 
 [node name="Sep" type="HSeparator" parent="HUDLayer/CommandDeck/Tabs/Automation/VBox"]
 layout_mode = 2
@@ -728,6 +790,8 @@ text = "New Expedition"
 [connection signal="pressed" from="HUDLayer/BottomCenterBar/VBox/QuickCraftRow/QC3" to="." method="_on_quick_craft_pressed" binds= ["sulfuric_acid"]]
 [connection signal="pressed" from="HUDLayer/BottomCenterBar/VBox/QuickCraftRow/QC4" to="." method="_on_quick_craft_pressed" binds= ["thermite_ignition"]]
 [connection signal="pressed" from="HUDLayer/BottomCenterBar/VBox/QuickCraftRow/QC5" to="." method="_on_quick_craft_pressed" binds= ["hydrogen_fusion"]]
+[connection signal="pressed" from="HUDLayer/BlackoutBanner/HBox/EmergencySolarBtn" to="." method="_on_emergency_solar_pressed"]
+[connection signal="pressed" from="HUDLayer/CommandDeck/Tabs/Lab/VBox/VentExcessButton" to="." method="_on_vent_excess_pressed"]
 
 [connection signal="pressed" from="HUDLayer/TopBar/HBox/SurgeCol/SurgeButton" to="." method="_on_surge_pressed"]
 [connection signal="pressed" from="HUDLayer/TopBar/HBox/ActionsRow/DeckToggleButton" to="." method="_on_toggle_deck_pressed"]
